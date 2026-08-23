@@ -1,0 +1,47 @@
+{
+  "name": "arohon-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Unified operations platform for digital services (Web, App, Software, Marketing, Social)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n \"API,WEB\" -c \"cyan,magenta\" \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:all": "concurrently -k -n \"API,WEB\" -c \"cyan,magenta\" \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "dotenv -e .env -- npm --workspace=apps/api run start:dev",
+    "dev:web": "dotenv -e .env -- npm --workspace=apps/web run dev",
+    "build": "npm run build --workspaces",
+    "build:shared": "npm --workspace=packages/shared run build",
+    "build:db": "npm --workspace=packages/database run build",
+    "build:api": "npm --workspace=apps/api run build",
+    "build:web": "npm --workspace=apps/web run build",
+    "test": "dotenv -e .env -- npm --workspace=apps/api run test",
+    "test:watch": "dotenv -e .env -- npm --workspace=apps/api run test:watch",
+    "test:cov": "dotenv -e .env -- npm --workspace=apps/api run test:cov",
+    "db:generate": "dotenv -e .env -- npm --workspace=packages/database run generate",
+    "db:push": "dotenv -e .env -- npm --workspace=packages/database run push",
+    "db:migrate": "dotenv -e .env -- npm --workspace=packages/database run migrate",
+    "db:seed": "dotenv -e .env -- npm --workspace=packages/database run seed",
+    "db:studio": "dotenv -e .env -- npm --workspace=packages/database run studio",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "keywords": [
+    "arohonos",
+    "agency-management",
+    "operations",
+    "multi-department",
+    "nestjs",
+    "nextjs",
+    "prisma"
+  ],
+  "author": "Arohon",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "concurrently": "^10.0.5",
+    "dotenv": "^17.4.2",
+    "dotenv-cli": "^11.0.0"
+  }
+}
