@@ -90,6 +90,7 @@ enum AttachmentType {
   IMAGE
   DOCUMENT
   VIDEO
+  AUDIO
   CODE
   OTHER
 }

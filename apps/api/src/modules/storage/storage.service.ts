@@ -4,6 +4,8 @@ import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PresignedUrlRequestDto, PresignedUrlResponseDto } from '@arohon/shared';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Injectable()
 export class StorageService {
@@ -80,6 +82,95 @@ export class StorageService {
     }
   }
 
+  getUploadsDir(): string {
+    const candidates = [
+      path.resolve(process.cwd(), 'uploads'),
+      path.resolve(process.cwd(), '../..', 'uploads'),
+      path.resolve(__dirname, '../../../../uploads'),
+      path.resolve(__dirname, '../../../uploads'),
+    ];
+
+    for (const dir of candidates) {
+      if (fs.existsSync(dir)) return dir;
+    }
+
+    const defaultDir = path.resolve(process.cwd(), 'uploads');
+    fs.mkdirSync(defaultDir, { recursive: true });
+    return defaultDir;
+  }
+
+  getLocalFilePath(storageKey: string): string | null {
+    const candidates = [
+      path.resolve(process.cwd(), 'uploads', storageKey),
+      path.resolve(process.cwd(), '../..', 'uploads', storageKey),
+      path.resolve(__dirname, '../../../../uploads', storageKey),
+      path.resolve(__dirname, '../../../uploads', storageKey),
+    ];
+
+    for (const filePath of candidates) {
+      if (fs.existsSync(filePath)) return filePath;
+    }
+    return null;
+  }
+
+  async uploadLocalFile(file: Express.Multer.File, userId: string) {
+    if (!file) {
+      throw new BadRequestException('No file provided');
+    }
+
+    const uploadsDir = this.getUploadsDir();
+
+    const uniqueId = crypto.randomUUID();
+    const sanitizedFileName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const storageKey = `${uniqueId}-${sanitizedFileName}`;
+    const filePath = path.join(uploadsDir, storageKey);
+
+    fs.writeFileSync(filePath, file.buffer);
+
+    let attachmentType = 'OTHER';
+    const mime = file.mimetype.toLowerCase();
+    const ext = path.extname(file.originalname).toLowerCase();
+
+    if (mime.startsWith('image/')) attachmentType = 'IMAGE';
+    else if (
+      mime === 'application/pdf' ||
+      mime.includes('word') ||
+      mime.includes('document') ||
+      mime.includes('sheet') ||
+      mime.includes('presentation') ||
+      ['.pdf', '.doc', '.docx', '.txt', '.xlsx', '.xls', '.pptx', '.ppt', '.csv'].includes(ext)
+    ) {
+      attachmentType = 'DOCUMENT';
+    } else if (
+      mime.startsWith('audio/') ||
+      ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac'].includes(ext)
+    ) {
+      attachmentType = 'OTHER'; // Fallback enum value compatible with DB
+    } else if (
+      mime.startsWith('video/') ||
+      ['.mp4', '.mov', '.webm', '.mkv', '.avi'].includes(ext)
+    ) {
+      attachmentType = 'VIDEO';
+    } else if (
+      ['.ts', '.js', '.tsx', '.jsx', '.json', '.html', '.css', '.py', '.sql', '.java', '.cpp'].includes(ext)
+    ) {
+      attachmentType = 'CODE';
+    }
+
+    // Provide reliable API-prefixed streaming URL
+    const publicBase = this.configService.get<string>('STORAGE_PUBLIC_URL', 'http://localhost:4000/api/v1/storage/file');
+    const fileUrl = `${publicBase}/${storageKey}`;
+
+    return {
+      storageKey,
+      fileUrl,
+      fileName: file.originalname,
+      fileSize: file.size,
+      mimeType: file.mimetype,
+      attachmentType,
+    };
+  }
+
   async getFileDownloadUrl(storageKey: string): Promise<string> {
     try {
       const command = new GetObjectCommand({
@@ -89,7 +180,7 @@ export class StorageService {
       return await getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
     } catch (error) {
       this.logger.error(`Error generating download URL: ${error.message}`);
-      return `${this.publicUrl}/${storageKey}`;
+      return `http://localhost:4000/api/v1/storage/file/${storageKey}`;
     }
   }
 }

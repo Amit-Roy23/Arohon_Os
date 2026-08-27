@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../../../lib/api-client';
+import { apiClient, uploadFile, triggerFileDownload } from '../../../lib/api-client';
 import { useAuth } from '../../../providers/AuthProvider';
 import {
   IWorkItem,
@@ -16,18 +16,42 @@ import {
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
-import { MessageSquare, CheckSquare, Clock, Filter, Send, X, Phone, Share2, Palette, Code, CheckCircle2 } from 'lucide-react';
-import { formatDate } from '../../../lib/utils';
+import {
+  MessageSquare,
+  CheckSquare,
+  Clock,
+  Filter,
+  Send,
+  X,
+  Phone,
+  Share2,
+  Palette,
+  Code,
+  CheckCircle2,
+  Paperclip,
+  Upload,
+  FileText,
+  Music,
+  Film,
+  Image as ImageIcon,
+  File,
+  Download,
+  ExternalLink,
+  Loader2,
+  Eye,
+} from 'lucide-react';
+import { formatDate, resolveFileUrl } from '../../../lib/utils';
 
 export default function MyTasksPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
 
-  // Selected item for comments modal/drawer
+  // Selected item for details & comments modal/drawer
   const [selectedItem, setSelectedItem] = useState<IWorkItem | null>(null);
   const [newComment, setNewComment] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
+  const [isUploadingDeliverable, setIsUploadingDeliverable] = useState(false);
 
   // Queries
   const { data: workItems = [], isLoading } = useQuery<IWorkItem[]>({
@@ -72,10 +96,30 @@ export default function MyTasksPage() {
     onError: (err: any) => setCommentError(err.message || 'Failed to post note'),
   });
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedItem || !newComment.trim()) return;
-    addCommentMutation.mutate({ workItemId: selectedItem.id, content: newComment.trim() });
+  const handleDeliverableUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!selectedItem) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsUploadingDeliverable(true);
+    setCommentError(null);
+
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const uploadedFile = await uploadFile(files[i]);
+
+        await apiClient(`/work-items/${selectedItem.id}/attachments`, {
+          method: 'POST',
+          body: JSON.stringify(uploadedFile),
+        });
+      } catch (err: any) {
+        setCommentError(err.message || 'Failed to upload deliverable file');
+      }
+    }
+
+    setIsUploadingDeliverable(false);
+    queryClient.invalidateQueries({ queryKey: ['work-items'] });
+    e.target.value = '';
   };
 
   const isTelecaller = user?.jobRole === EmployeeRole.TELECALLER;
@@ -83,64 +127,52 @@ export default function MyTasksPage() {
   const isDesigner = user?.jobRole === EmployeeRole.GRAPHICS_DESIGNER;
   const isDeveloper = !isTelecaller && !isSocialMedia && !isDesigner;
 
-  const roleLabel = user?.jobRole ? ROLE_LABELS[user.jobRole] : 'Employee';
-
-  const openCount = workItems.filter(
-    (w) => !['COMPLETED', 'CLOSED', 'POSTED', 'APPROVED'].includes(w.status),
-  ).length;
-  const completedCount = workItems.length - openCount;
-
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Workspace Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-100 tracking-tight">My Assigned Work</h1>
-            <span className="px-2.5 py-0.5 rounded text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/25">
-              {roleLabel} View
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              {user?.jobRole ? ROLE_LABELS[user.jobRole] : 'Specialist Workspace'}
             </span>
           </div>
-          <p className="text-xs text-gray-400 mt-1">
-            {isTelecaller && 'Manage outbound calling leads, record call outcomes, and schedule follow-ups.'}
-            {isSocialMedia && 'Draft social media campaign posts, schedule publications, and update status.'}
-            {isDesigner && 'Review creative design requests, briefs, and submit deliverables for approval.'}
-            {isDeveloper && 'Focus on your active code deliverables, update progress, and post blocker notes.'}
+          <h1 className="text-2xl font-bold text-gray-100">My Workspace & Deliverables</h1>
+          <p className="text-sm text-gray-400">
+            Assigned tasks, client call logs, content schedules, and design briefs
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <Filter className="w-3.5 h-3.5 text-gray-400" />
+        {/* Status Filter */}
+        <div className="flex items-center gap-2">
+          <Filter className="w-4 h-4 text-gray-400" />
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 text-gray-200 focus:outline-none focus:border-blue-500"
+            className="bg-gray-900 border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">All Items ({workItems.length})</option>
-            {isTelecaller && (
+            <option value="ALL">All Assigned Work</option>
+            {isTelecaller ? (
               <>
                 <option value={WorkItemStatus.NOT_CALLED}>Not Called</option>
                 <option value={WorkItemStatus.CALLED}>Called</option>
                 <option value={WorkItemStatus.FOLLOW_UP_NEEDED}>Follow-up Needed</option>
                 <option value={WorkItemStatus.CLOSED}>Closed</option>
               </>
-            )}
-            {isSocialMedia && (
+            ) : isSocialMedia ? (
               <>
-                <option value={WorkItemStatus.DRAFT}>Draft</option>
+                <option value={WorkItemStatus.DRAFT}>Drafts</option>
                 <option value={WorkItemStatus.SCHEDULED}>Scheduled</option>
                 <option value={WorkItemStatus.POSTED}>Posted</option>
               </>
-            )}
-            {isDesigner && (
+            ) : isDesigner ? (
               <>
                 <option value={WorkItemStatus.REQUESTED}>Requested</option>
                 <option value={WorkItemStatus.IN_PROGRESS}>In Progress</option>
                 <option value={WorkItemStatus.IN_REVIEW}>In Review</option>
                 <option value={WorkItemStatus.APPROVED}>Approved</option>
               </>
-            )}
-            {isDeveloper && (
+            ) : (
               <>
                 <option value={WorkItemStatus.TODO}>To Do</option>
                 <option value={WorkItemStatus.IN_PROGRESS}>In Progress</option>
@@ -152,44 +184,183 @@ export default function MyTasksPage() {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-blue-950/20 border-blue-900/40">
-          <p className="text-xs text-blue-400 font-medium">Open Deliverables</p>
-          <p className="text-2xl font-bold text-blue-300 mt-0.5">{openCount}</p>
-        </Card>
-        <Card className="p-4 bg-emerald-950/20 border-emerald-900/40">
-          <p className="text-xs text-emerald-400 font-medium">Completed / Done</p>
-          <p className="text-2xl font-bold text-emerald-300 mt-0.5">{completedCount}</p>
-        </Card>
-        <Card className="p-4 bg-gray-900/60 border-gray-800 hidden sm:block">
-          <p className="text-xs text-gray-400 font-medium">Total Work Items</p>
-          <p className="text-2xl font-bold text-gray-100 mt-0.5">{workItems.length}</p>
-        </Card>
+      {/* Role-tailored Workspace Cards / Metric Banners */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {isTelecaller && (
+          <>
+            <Card className="p-4 bg-cyan-950/20 border-cyan-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+                <Phone className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.NOT_CALLED).length}
+                </div>
+                <div className="text-xs text-gray-400">Pending Calls in Queue</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-blue-950/20 border-blue-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400">
+                <CheckSquare className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.CALLED).length}
+                </div>
+                <div className="text-xs text-gray-400">Calls Completed Today</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-amber-950/20 border-amber-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.FOLLOW_UP_NEEDED).length}
+                </div>
+                <div className="text-xs text-gray-400">Follow-ups Scheduled</div>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {isSocialMedia && (
+          <>
+            <Card className="p-4 bg-pink-950/20 border-pink-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-pink-500/10 text-pink-400">
+                <Share2 className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.SCHEDULED).length}
+                </div>
+                <div className="text-xs text-gray-400">Scheduled for Publishing</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-purple-950/20 border-purple-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.DRAFT).length}
+                </div>
+                <div className="text-xs text-gray-400">Drafts Pending Copy</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-emerald-950/20 border-emerald-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.POSTED).length}
+                </div>
+                <div className="text-xs text-gray-400">Live Published Posts</div>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {isDesigner && (
+          <>
+            <Card className="p-4 bg-amber-950/20 border-amber-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400">
+                <Palette className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.IN_PROGRESS).length}
+                </div>
+                <div className="text-xs text-gray-400">Active Design Briefs</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-blue-950/20 border-blue-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.IN_REVIEW).length}
+                </div>
+                <div className="text-xs text-gray-400">In Review with Requester</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-emerald-950/20 border-emerald-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.APPROVED).length}
+                </div>
+                <div className="text-xs text-gray-400">Approved Deliverables</div>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {isDeveloper && (
+          <>
+            <Card className="p-4 bg-blue-950/20 border-blue-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400">
+                <Code className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.IN_PROGRESS).length}
+                </div>
+                <div className="text-xs text-gray-400">Active Development Tasks</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-amber-950/20 border-amber-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.IN_REVIEW).length}
+                </div>
+                <div className="text-xs text-gray-400">Code Reviews Pending</div>
+              </div>
+            </Card>
+            <Card className="p-4 bg-emerald-950/20 border-emerald-800/30 flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xl font-bold text-gray-100">
+                  {workItems.filter((i) => i.status === WorkItemStatus.COMPLETED).length}
+                </div>
+                <div className="text-xs text-gray-400">Completed & Deployed</div>
+              </div>
+            </Card>
+          </>
+        )}
       </div>
 
-      {/* Role-Specific Work Items Table */}
-      <Card className="overflow-hidden">
+      {/* Main Workspace Interactive Table */}
+      <Card className="bg-gray-900/60 border-gray-800 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-gray-900/60 text-gray-400 uppercase tracking-wider font-semibold border-b border-gray-800">
+          <table className="w-full text-left text-xs text-gray-300">
+            <thead className="bg-gray-950/80 text-[11px] font-semibold text-gray-400 uppercase tracking-wider border-b border-gray-800">
               <tr>
                 {isTelecaller ? (
                   <>
-                    <th className="px-4 py-3.5">Contact Name & Lead</th>
+                    <th className="px-4 py-3.5">Lead / Contact</th>
                     <th className="px-4 py-3.5">Phone Number</th>
-                    <th className="px-4 py-3.5">Purpose & Context</th>
+                    <th className="px-4 py-3.5">Call Objective / Purpose</th>
                     <th className="px-4 py-3.5">Follow-up Date</th>
-                    <th className="px-4 py-3.5">Call Status</th>
-                    <th className="px-4 py-3.5 text-right">Call Notes & Log</th>
+                    <th className="px-4 py-3.5">Call Outcome Status</th>
+                    <th className="px-4 py-3.5 text-right">Details & Notes</th>
                   </>
                 ) : isSocialMedia ? (
                   <>
-                    <th className="px-4 py-3.5">Content Topic & Caption</th>
+                    <th className="px-4 py-3.5">Post Title & Copy</th>
                     <th className="px-4 py-3.5">Platform</th>
                     <th className="px-4 py-3.5">Scheduled Date</th>
                     <th className="px-4 py-3.5">Publish Status</th>
-                    <th className="px-4 py-3.5 text-right">Notes & Copy</th>
+                    <th className="px-4 py-3.5 text-right">Details & Notes</th>
                   </>
                 ) : isDesigner ? (
                   <>
@@ -198,7 +369,7 @@ export default function MyTasksPage() {
                     <th className="px-4 py-3.5">Linked Project</th>
                     <th className="px-4 py-3.5">Due Date</th>
                     <th className="px-4 py-3.5">Design Status</th>
-                    <th className="px-4 py-3.5 text-right">Feedback & Notes</th>
+                    <th className="px-4 py-3.5 text-right">Details & Notes</th>
                   </>
                 ) : (
                   <>
@@ -207,7 +378,7 @@ export default function MyTasksPage() {
                     <th className="px-4 py-3.5">Priority</th>
                     <th className="px-4 py-3.5">Due Date</th>
                     <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5 text-right">Blockers & Notes</th>
+                    <th className="px-4 py-3.5 text-right">Details & Notes</th>
                   </>
                 )}
               </tr>
@@ -230,9 +401,29 @@ export default function MyTasksPage() {
                     {isTelecaller && (
                       <>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-gray-100">{item.contactName || item.title}</div>
+                          <div
+                            onClick={() => setSelectedItem(item)}
+                            className="font-semibold text-gray-100 cursor-pointer hover:text-cyan-400 transition-colors"
+                          >
+                            {item.contactName || item.title}
+                          </div>
                           {item.description && (
                             <div className="text-gray-400 text-[11px] mt-0.5 truncate max-w-xs">{item.description}</div>
+                          )}
+                          {item.attachments && item.attachments.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {item.attachments.map((att: any) => (
+                                <button
+                                  key={att.id || att.fileUrl}
+                                  type="button"
+                                  onClick={() => setSelectedItem(item)}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:bg-cyan-500/20 transition-colors"
+                                >
+                                  <Paperclip className="w-2.5 h-2.5" />
+                                  <span className="max-w-[100px] truncate">{att.fileName}</span>
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </td>
                         <td className="px-4 py-3 font-mono text-cyan-400 text-xs">
@@ -264,10 +455,10 @@ export default function MyTasksPage() {
                         <td className="px-4 py-3 text-right">
                           <button
                             onClick={() => setSelectedItem(item)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-cyan-400 transition-colors text-xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/25 transition-colors text-xs font-semibold"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>{item._count?.comments || item.comments?.length || 0} Notes</span>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Brief ({item.attachments?.length || 0} Files)</span>
                           </button>
                         </td>
                       </>
@@ -277,9 +468,29 @@ export default function MyTasksPage() {
                     {isSocialMedia && (
                       <>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-gray-100">{item.title}</div>
+                          <div
+                            onClick={() => setSelectedItem(item)}
+                            className="font-semibold text-gray-100 cursor-pointer hover:text-pink-400 transition-colors"
+                          >
+                            {item.title}
+                          </div>
                           {item.description && (
                             <div className="text-gray-400 text-[11px] mt-0.5 truncate max-w-xs">{item.description}</div>
+                          )}
+                          {item.attachments && item.attachments.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {item.attachments.map((att: any) => (
+                                <button
+                                  key={att.id || att.fileUrl}
+                                  type="button"
+                                  onClick={() => setSelectedItem(item)}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-pink-500/10 text-pink-400 border border-pink-500/20 hover:bg-pink-500/20 transition-colors"
+                                >
+                                  <Paperclip className="w-2.5 h-2.5" />
+                                  <span className="max-w-[100px] truncate">{att.fileName}</span>
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -309,10 +520,10 @@ export default function MyTasksPage() {
                         <td className="px-4 py-3 text-right">
                           <button
                             onClick={() => setSelectedItem(item)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-pink-400 transition-colors text-xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pink-500/15 text-pink-400 border border-pink-500/30 hover:bg-pink-500/25 transition-colors text-xs font-semibold"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>{item._count?.comments || item.comments?.length || 0} Notes</span>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Brief ({item.attachments?.length || 0} Files)</span>
                           </button>
                         </td>
                       </>
@@ -322,9 +533,29 @@ export default function MyTasksPage() {
                     {isDesigner && (
                       <>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-gray-100">{item.title}</div>
+                          <div
+                            onClick={() => setSelectedItem(item)}
+                            className="font-semibold text-gray-100 cursor-pointer hover:text-amber-400 transition-colors"
+                          >
+                            {item.title}
+                          </div>
                           {item.description && (
                             <div className="text-gray-400 text-[11px] mt-0.5 truncate max-w-xs">{item.description}</div>
+                          )}
+                          {item.attachments && item.attachments.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {item.attachments.map((att: any) => (
+                                <button
+                                  key={att.id || att.fileUrl}
+                                  type="button"
+                                  onClick={() => setSelectedItem(item)}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                                >
+                                  <Paperclip className="w-2.5 h-2.5" />
+                                  <span className="max-w-[100px] truncate">{att.fileName}</span>
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </td>
                         <td className="px-4 py-3 font-medium text-amber-300">
@@ -356,10 +587,10 @@ export default function MyTasksPage() {
                         <td className="px-4 py-3 text-right">
                           <button
                             onClick={() => setSelectedItem(item)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-amber-400 transition-colors text-xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors text-xs font-semibold"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>{item._count?.comments || item.comments?.length || 0} Notes</span>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Brief ({item.attachments?.length || 0} Files)</span>
                           </button>
                         </td>
                       </>
@@ -369,16 +600,33 @@ export default function MyTasksPage() {
                     {isDeveloper && (
                       <>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-gray-100">{item.title}</div>
+                          <div
+                            onClick={() => setSelectedItem(item)}
+                            className="font-semibold text-gray-100 cursor-pointer hover:text-blue-400 transition-colors"
+                          >
+                            {item.title}
+                          </div>
                           {item.description && (
                             <div className="text-gray-400 text-[11px] mt-0.5 max-w-sm truncate">{item.description}</div>
                           )}
+                          {item.attachments && item.attachments.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {item.attachments.map((att: any) => (
+                                <button
+                                  key={att.id || att.fileUrl}
+                                  type="button"
+                                  onClick={() => setSelectedItem(item)}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+                                >
+                                  <Paperclip className="w-2.5 h-2.5" />
+                                  <span className="max-w-[100px] truncate">{att.fileName}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 text-gray-300">
-                          <span className="font-mono text-blue-400 text-[11px] font-bold mr-1">
-                            {item.project?.code}
-                          </span>
-                          <span>{item.project?.title || '—'}</span>
+                        <td className="px-4 py-3 text-gray-400 font-medium">
+                          {item.project?.title || 'General Tasks'}
                         </td>
                         <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
@@ -407,17 +655,16 @@ export default function MyTasksPage() {
                             <option value={WorkItemStatus.TODO}>To Do</option>
                             <option value={WorkItemStatus.IN_PROGRESS}>In Progress</option>
                             <option value={WorkItemStatus.IN_REVIEW}>In Review</option>
-                            <option value={WorkItemStatus.BLOCKED}>Blocked</option>
-                            <option value={WorkItemStatus.COMPLETED}>Done</option>
+                            <option value={WorkItemStatus.COMPLETED}>Completed</option>
                           </select>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button
                             onClick={() => setSelectedItem(item)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-blue-400 transition-colors text-xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/30 transition-colors text-xs font-semibold"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>{item._count?.comments || item.comments?.length || 0} Notes</span>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Brief ({item.attachments?.length || 0} Files)</span>
                           </button>
                         </td>
                       </>
@@ -430,31 +677,239 @@ export default function MyTasksPage() {
         </div>
       </Card>
 
-      {/* Item Comments & Notes Modal */}
+      {/* Interactive Detail Drawer / Feedback Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-gray-900 border border-gray-800 rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-3">
-              <div>
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-end">
+          <div className="bg-gray-900 border-l border-gray-800 w-full max-w-lg h-full p-6 shadow-2xl flex flex-col justify-between overflow-y-auto space-y-4">
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-gray-800 pb-3">
+              <div className="space-y-1">
+                <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+                  {selectedItem.type}
+                </span>
                 <h2 className="text-base font-bold text-gray-100">{selectedItem.title}</h2>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Category: <span className="text-blue-400 font-medium">{selectedItem.type}</span>
-                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                    selectedItem.priority === 'URGENT' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' :
+                    selectedItem.priority === 'HIGH' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                    selectedItem.priority === 'MEDIUM' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
+                    'bg-gray-800 text-gray-400'
+                  }`}>
+                    {selectedItem.priority}
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-800 text-gray-300">
+                    {selectedItem.status}
+                  </span>
+                </div>
               </div>
-              <button onClick={() => setSelectedItem(null)} className="text-gray-400 hover:text-gray-200">
-                <X className="w-4 h-4" />
+              <button
+                onClick={() => setSelectedItem(null)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-gray-800"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Description / Brief / Context */}
             {selectedItem.description && (
-              <div className="p-3 rounded-lg bg-gray-950/80 border border-gray-800 text-xs text-gray-300">
+              <div className="p-3.5 rounded-lg bg-gray-950/80 border border-gray-800 text-xs text-gray-300">
                 <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">
-                  Details & Brief
+                  Task Instructions & Brief
                 </span>
-                <p>{selectedItem.description}</p>
+                <p className="whitespace-pre-wrap leading-relaxed">{selectedItem.description}</p>
               </div>
             )}
+
+            {/* 1. Manager / Admin Brief Files */}
+            <div className="space-y-2 p-3.5 rounded-lg bg-gray-950/80 border border-gray-800">
+              <span className="text-[11px] font-semibold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Paperclip className="w-3.5 h-3.5 text-blue-400" />
+                <span>Manager & Admin Task Brief Files ({selectedItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id).length || 0})</span>
+              </span>
+
+              {(!selectedItem.attachments || selectedItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id).length === 0) ? (
+                <div className="text-xs text-gray-500 italic py-1">No brief files attached by manager/admin.</div>
+              ) : (
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {selectedItem.attachments
+                    .filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id)
+                    .map((att: any, idx: number) => {
+                      const fullUrl = resolveFileUrl(att.fileUrl);
+                      const isImg = att.mimeType?.startsWith('image/') || att.attachmentType === 'IMAGE';
+                      const isAudio = att.mimeType?.startsWith('audio/') || att.attachmentType === 'AUDIO' || att.fileName?.match(/\.(mp3|wav|ogg|m4a)$/i);
+                      const isPdfDoc = att.mimeType?.includes('pdf') || att.fileName?.match(/\.(pdf|docx?|xlsx?|txt)$/i);
+
+                      return (
+                        <div
+                          key={idx}
+                          className="p-2.5 rounded-lg bg-gray-900 border border-gray-800 flex flex-col gap-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 overflow-hidden">
+                              {isImg ? (
+                                <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                              ) : isAudio ? (
+                                <Music className="w-4 h-4 text-pink-400 shrink-0" />
+                              ) : isPdfDoc ? (
+                                <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+                              ) : (
+                                <File className="w-4 h-4 text-gray-400 shrink-0" />
+                              )}
+                              <div className="truncate">
+                                <span className="text-xs text-gray-200 font-medium truncate block">
+                                  {att.fileName}
+                                </span>
+                                <span className="text-[10px] text-gray-500">
+                                  {att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'Brief file'} • From Manager/Admin
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 text-[11px] font-semibold transition-colors shrink-0"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Download</span>
+                            </button>
+                          </div>
+
+                          {/* Interactive Audio Player for voice clips / call recordings */}
+                          {isAudio && (
+                            <div className="pt-1">
+                              <audio controls className="w-full h-8" src={fullUrl} />
+                            </div>
+                          )}
+
+                          {/* Inline Image Preview */}
+                          {isImg && (
+                            <div className="mt-1 max-h-40 rounded overflow-hidden border border-gray-800 bg-black/40 flex items-center justify-center">
+                              <img
+                                src={fullUrl}
+                                alt={att.fileName}
+                                className="max-h-40 object-contain"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+
+            {/* 2. My Submitted Deliverables */}
+            <div className="space-y-2 p-3.5 rounded-lg bg-emerald-950/20 border border-emerald-800/30">
+              <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>My Submitted Work Deliverables ({selectedItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id).length || 0})</span>
+              </span>
+
+              {(!selectedItem.attachments || selectedItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id).length === 0) ? (
+                <div className="text-xs text-gray-500 italic py-1">No deliverables uploaded yet. Upload your completed work below.</div>
+              ) : (
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {selectedItem.attachments
+                    .filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id)
+                    .map((att: any, idx: number) => {
+                      const fullUrl = resolveFileUrl(att.fileUrl);
+                      const isImg = att.mimeType?.startsWith('image/') || att.attachmentType === 'IMAGE';
+                      const isAudio = att.mimeType?.startsWith('audio/') || att.attachmentType === 'AUDIO' || att.fileName?.match(/\.(mp3|wav|ogg|m4a)$/i);
+                      const isPdfDoc = att.mimeType?.includes('pdf') || att.fileName?.match(/\.(pdf|docx?|xlsx?|txt)$/i);
+
+                      return (
+                        <div
+                          key={idx}
+                          className="p-2.5 rounded-lg bg-gray-900/90 border border-emerald-900/40 flex flex-col gap-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 overflow-hidden">
+                              {isImg ? (
+                                <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                              ) : isAudio ? (
+                                <Music className="w-4 h-4 text-pink-400 shrink-0" />
+                              ) : isPdfDoc ? (
+                                <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+                              ) : (
+                                <File className="w-4 h-4 text-gray-400 shrink-0" />
+                              )}
+                              <div className="truncate">
+                                <span className="text-xs text-gray-200 font-medium truncate block">
+                                  {att.fileName}
+                                </span>
+                                <span className="text-[10px] text-emerald-400/80">
+                                  {att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'Deliverable'} • Submitted by You
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 text-[11px] font-semibold transition-colors shrink-0"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Download</span>
+                            </button>
+                          </div>
+
+                          {isAudio && (
+                            <div className="pt-1">
+                              <audio controls className="w-full h-8" src={fullUrl} />
+                            </div>
+                          )}
+
+                          {isImg && (
+                            <div className="mt-1 max-h-40 rounded overflow-hidden border border-gray-800 bg-black/40 flex items-center justify-center">
+                              <img
+                                src={fullUrl}
+                                alt={att.fileName}
+                                className="max-h-40 object-contain"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+
+            {/* Employee Deliverable Upload Zone */}
+            <div className="p-3.5 rounded-lg bg-gray-950/80 border border-gray-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-gray-200 font-semibold flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Upload Completed Deliverable / Proof</span>
+                  </span>
+                  <span className="text-[10px] text-gray-400 block mt-0.5">
+                    Submit recording, finished graphic, code, or document for review
+                  </span>
+                </div>
+                <label className="cursor-pointer text-xs px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition-colors">
+                  {isUploadingDeliverable ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Uploading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Work File</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    multiple
+                    onChange={handleDeliverableUpload}
+                    disabled={isUploadingDeliverable}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
 
             {/* Comments List */}
             <div className="space-y-3">
@@ -483,34 +938,27 @@ export default function MyTasksPage() {
               </div>
             </div>
 
-            {/* Add Comment Form */}
-            <form onSubmit={handleCommentSubmit} className="space-y-2 pt-3 border-t border-gray-800">
-              {commentError && (
-                <div className="p-2 rounded bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
-                  {commentError}
-                </div>
-              )}
-              <div className="relative">
-                <textarea
-                  rows={2}
+            {/* Comment Form */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newComment.trim() || !selectedItem) return;
+                addCommentMutation.mutate({ workItemId: selectedItem.id, content: newComment });
+              }}
+              className="space-y-2 pt-2 border-t border-gray-800"
+            >
+              {commentError && <p className="text-[11px] text-rose-400">{commentError}</p>}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Post progress update or blocker..."
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
-                  placeholder="Record note, outcome, or progress update..."
-                  className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                  className="flex-1 bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500"
                 />
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[11px] text-gray-400">
-                  Shared directly with your Department Manager
-                </span>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!newComment.trim()}
-                  isLoading={addCommentMutation.isPending}
-                >
-                  <Send className="w-3.5 h-3.5 mr-1.5" />
-                  Post Note
+                <Button type="submit" size="sm" disabled={!newComment.trim() || addCommentMutation.isPending}>
+                  <Send className="w-3.5 h-3.5 mr-1" />
+                  <span>Send</span>
                 </Button>
               </div>
             </form>

@@ -84,4 +84,23 @@ export class WorkItemsController {
   async getComments(@CurrentUser() user: AuthUserContext, @Param('id') id: string) {
     return this.workItemsService.getComments(user, id);
   }
+
+  @Post(':id/attachments')
+  @ApiOperation({ summary: 'Add attachment (PDF, image, doc, audio, etc.) to work item' })
+  async addAttachment(
+    @CurrentUser() user: AuthUserContext,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
+    return this.workItemsService.addAttachment(user, id, dto);
+  }
+
+  @Delete('attachments/:attachmentId')
+  @ApiOperation({ summary: 'Delete attachment from work item' })
+  async deleteAttachment(
+    @CurrentUser() user: AuthUserContext,
+    @Param('attachmentId') attachmentId: string,
+  ) {
+    return this.workItemsService.deleteAttachment(user, attachmentId);
+  }
 }

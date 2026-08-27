@@ -85,6 +85,7 @@ export enum AttachmentType {
   IMAGE = 'IMAGE',
   DOCUMENT = 'DOCUMENT',
   VIDEO = 'VIDEO',
+  AUDIO = 'AUDIO',
   CODE = 'CODE',
   OTHER = 'OTHER',
 }

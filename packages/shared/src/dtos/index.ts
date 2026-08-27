@@ -100,6 +100,8 @@ export interface CreateWorkItemDto {
 }
 
 export interface UpdateWorkItemDto {
+  type?: WorkItemType;
+  departmentId?: string;
   title?: string;
   description?: string;
   priority?: TaskPriority;
@@ -109,6 +111,7 @@ export interface UpdateWorkItemDto {
   projectId?: string | null;
   assigneeId?: string | null;
   order?: number;
+  attachments?: any[];
 
   // Role-specific fields
   contactName?: string | null;

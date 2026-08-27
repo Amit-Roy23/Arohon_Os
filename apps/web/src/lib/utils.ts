@@ -23,3 +23,32 @@ export function formatDate(date: string | Date | null | undefined): string {
     year: 'numeric',
   });
 }
+
+export function resolveFileUrl(url: string | null | undefined, storageKey?: string | null): string {
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
+  if (storageKey) {
+    return `${apiBase}/storage/file/${storageKey}`;
+  }
+
+  if (!url) return '';
+
+  // Intercept mock CDN domains or remotes in local dev
+  if (url.includes('cdn.arohon.com')) {
+    const filename = url.split('/').pop();
+    return `${apiBase}/storage/file/${filename}`;
+  }
+
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+    return url;
+  }
+
+  // If path starts with /uploads/ or /storage/
+  if (url.startsWith('/uploads/')) {
+    const key = url.replace('/uploads/', '');
+    return `${apiBase}/storage/file/${key}`;
+  }
+
+  const serverOrigin = apiBase.replace(/\/api\/v1\/?$/, '');
+  return `${serverOrigin}${url.startsWith('/') ? url : `/${url}`}`;
+}

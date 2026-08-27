@@ -59,7 +59,12 @@ export class WorkItemsService {
           },
           orderBy: { createdAt: 'asc' },
         },
-        attachments: true,
+        attachments: {
+          include: {
+            uploader: { select: { id: true, firstName: true, lastName: true, role: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
         _count: { select: { comments: true } },
       },
       orderBy: [{ order: 'asc' }, { dueDate: 'asc' }, { createdAt: 'desc' }],
@@ -82,8 +87,9 @@ export class WorkItemsService {
         },
         attachments: {
           include: {
-            uploader: { select: { id: true, firstName: true, lastName: true } },
+            uploader: { select: { id: true, firstName: true, lastName: true, role: true } },
           },
+          orderBy: { createdAt: 'asc' },
         },
       },
     });
@@ -182,8 +188,29 @@ export class WorkItemsService {
         department: true,
         assignee: true,
         creator: true,
+        attachments: true,
       },
     });
+
+    const attachmentsList = (dto as any).attachments;
+    if (attachmentsList && Array.isArray(attachmentsList) && attachmentsList.length > 0) {
+      try {
+        await this.prisma.workItemAttachment.createMany({
+          data: attachmentsList.map((att: any) => ({
+            workItemId: createdItem.id,
+            fileName: att.fileName || 'attachment',
+            fileSize: att.fileSize || 0,
+            mimeType: att.mimeType || 'application/octet-stream',
+            fileUrl: att.fileUrl,
+            storageKey: att.storageKey || att.fileName || 'key',
+            attachmentType: (att.attachmentType as any) || 'DOCUMENT',
+            uploaderId: user.id,
+          })),
+        });
+      } catch (e) {
+        // Non-blocking attachment creation
+      }
+    }
 
     this.realtimeGateway.emitTaskUpdated(departmentId, createdItem);
 
@@ -203,18 +230,21 @@ export class WorkItemsService {
       }
     }
 
-    return createdItem;
+    return this.findById(user, createdItem.id);
   }
 
   async update(user: AuthUserContext, id: string, dto: UpdateWorkItemDto) {
     const existing = await this.findById(user, id);
 
-    // Strict status validation if status is changing
+    // Target type if type is being changed
+    const targetType = dto.type || (existing.type as WorkItemType);
+
+    // Strict status validation against the target type
     if (dto.status) {
-      const validStatuses = VALID_STATUSES_PER_TYPE[existing.type as WorkItemType];
-      if (!validStatuses.includes(dto.status)) {
+      const validStatuses = VALID_STATUSES_PER_TYPE[targetType] || [];
+      if (validStatuses.length > 0 && !validStatuses.includes(dto.status)) {
         throw new BadRequestException(
-          `Invalid status '${dto.status}' for WorkItem type '${existing.type}'. Allowed statuses: ${validStatuses.join(', ')}`,
+          `Invalid status '${dto.status}' for WorkItem type '${targetType}'. Allowed statuses: ${validStatuses.join(', ')}`,
         );
       }
     }
@@ -235,14 +265,17 @@ export class WorkItemsService {
           project: true,
           department: true,
           assignee: true,
+          attachments: true,
         },
       });
 
       this.realtimeGateway.emitTaskUpdated(updated.departmentId, updated);
-      return updated;
+      return this.findById(user, id);
     }
 
     const data: any = {};
+    if (dto.type !== undefined) data.type = dto.type;
+    if (dto.departmentId !== undefined) data.departmentId = dto.departmentId;
     if (dto.title !== undefined) data.title = dto.title.trim();
     if (dto.description !== undefined) data.description = dto.description?.trim() || null;
     if (dto.priority !== undefined) data.priority = dto.priority;
@@ -268,8 +301,42 @@ export class WorkItemsService {
         project: true,
         department: true,
         assignee: true,
+        attachments: true,
       },
     });
+
+    const attachmentsList = (dto as any).attachments;
+    if (attachmentsList && Array.isArray(attachmentsList)) {
+      const keepIds = attachmentsList.filter((att: any) => att.id).map((att: any) => att.id);
+
+      // Remove attachments that were deleted in the edit modal
+      await this.prisma.workItemAttachment.deleteMany({
+        where: {
+          workItemId: id,
+          id: { notIn: keepIds },
+        },
+      });
+
+      // Insert any new attachments
+      for (const att of attachmentsList) {
+        if (!att.id) {
+          try {
+            await this.prisma.workItemAttachment.create({
+              data: {
+                workItemId: id,
+                fileName: att.fileName || 'attachment',
+                fileSize: att.fileSize || 0,
+                mimeType: att.mimeType || 'application/octet-stream',
+                fileUrl: att.fileUrl,
+                storageKey: att.storageKey || att.fileName || 'key',
+                attachmentType: (att.attachmentType as any) || 'DOCUMENT',
+                uploaderId: user.id,
+              },
+            });
+          } catch (err) {}
+        }
+      }
+    }
 
     this.realtimeGateway.emitTaskUpdated(updated.departmentId, updated);
 
@@ -289,7 +356,7 @@ export class WorkItemsService {
       }
     }
 
-    return updated;
+    return this.findById(user, id);
   }
 
   async delete(user: AuthUserContext, id: string) {
@@ -323,7 +390,6 @@ export class WorkItemsService {
 
   async getComments(user: AuthUserContext, workItemId: string) {
     const item = await this.findById(user, workItemId);
-
     return this.prisma.workItemComment.findMany({
       where: { workItemId: item.id },
       include: {
@@ -332,6 +398,42 @@ export class WorkItemsService {
         },
       },
       orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async addAttachment(user: AuthUserContext, workItemId: string, att: any) {
+    const item = await this.findById(user, workItemId);
+    return this.prisma.workItemAttachment.create({
+      data: {
+        workItemId: item.id,
+        fileName: att.fileName || 'attachment',
+        fileSize: att.fileSize || 0,
+        mimeType: att.mimeType || 'application/octet-stream',
+        fileUrl: att.fileUrl,
+        storageKey: att.storageKey || att.fileName || 'key',
+        attachmentType: (att.attachmentType as any) || 'DOCUMENT',
+        uploaderId: user.id,
+      },
+    });
+  }
+
+  async deleteAttachment(user: AuthUserContext, attachmentId: string) {
+    const attachment = await this.prisma.workItemAttachment.findUnique({
+      where: { id: attachmentId },
+      include: { workItem: true },
+    });
+
+    if (!attachment) {
+      throw new NotFoundException('Attachment not found');
+    }
+
+    // Only admin, manager, or uploader can delete
+    if (user.role !== Role.SUPER_ADMIN && user.role !== Role.MANAGER && attachment.uploaderId !== user.id) {
+      throw new ForbiddenException('Cannot delete attachment uploaded by another user');
+    }
+
+    return this.prisma.workItemAttachment.delete({
+      where: { id: attachmentId },
     });
   }
 }

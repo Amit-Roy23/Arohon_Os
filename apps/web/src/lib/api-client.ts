@@ -119,3 +119,78 @@ export async function apiClient<T>(
 
   return json.data !== undefined ? json.data : json;
 }
+
+export interface IAttachmentMeta {
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  fileUrl: string;
+  storageKey?: string;
+  attachmentType?: string;
+}
+
+export async function uploadFile(file: File): Promise<IAttachmentMeta> {
+  const token =
+    typeof window !== 'undefined'
+      ? sessionStorage.getItem('arohon_access_token') || localStorage.getItem('arohon_access_token')
+      : null;
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const headers: any = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/storage/upload`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.message || `Failed to upload ${file.name}`);
+  }
+
+  const uploadedData = json.data !== undefined ? json.data : json;
+  return uploadedData;
+}
+
+export function triggerFileDownload(url: string, fileName?: string, storageKey?: string) {
+  if (!url && !storageKey) return;
+
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+  let targetKey = storageKey;
+
+  if (!targetKey && url) {
+    const match = url.match(/(?:attachments|uploads|file|download)\/([^/?#]+)/) || url.match(/\/([a-f0-9-]+_[^/?#]+|[a-f0-9-]{36}-[^/?#]+)/i);
+    if (match) {
+      targetKey = match[1];
+    } else {
+      const parts = url.split('?')[0].split('/');
+      targetKey = parts.pop() || '';
+    }
+  }
+
+  const cleanName = encodeURIComponent(fileName || (targetKey ? targetKey.replace(/^[a-f0-9-]+_?/, '') : 'download'));
+
+  let downloadUrl = '';
+  if (targetKey) {
+    downloadUrl = `${apiBase}/storage/download/${targetKey}?fileName=${cleanName}`;
+  } else {
+    downloadUrl = url;
+  }
+
+  // Direct download click trigger
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = downloadUrl;
+  a.download = fileName || 'download';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+  }, 500);
+}
