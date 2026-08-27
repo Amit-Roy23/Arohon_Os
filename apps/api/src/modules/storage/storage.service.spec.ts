@@ -36,13 +36,13 @@ describe('StorageService', () => {
         fileName: 'wireframe-v1.png',
         mimeType: 'image/png',
         fileSize: 102400,
-        taskId: 'task-123',
+        workItemId: 'task-123',
       },
       'user-456',
     );
 
     expect(res).toBeDefined();
-    expect(res.storageKey).toContain('tasks/task-123/');
+    expect(res.storageKey).toContain('work-items/task-123/');
     expect(res.storageKey).toContain('wireframe-v1.png');
     expect(res.uploadUrl).toBeDefined();
     expect(res.publicUrl).toBeDefined();

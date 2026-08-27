@@ -13,7 +13,7 @@ import {
 import { StatCard } from '../ui/StatCard';
 import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { Badge } from '../ui/Badge';
-import { IManagerDepartmentStats, TaskStatus, TaskPriority } from '@arohon/shared';
+import { IManagerDepartmentStats } from '@arohon/shared';
 import { DEPARTMENT_CONFIG } from '../../lib/constants';
 
 interface ManagerDashboardProps {
@@ -47,10 +47,10 @@ export function ManagerDashboard({ stats, isLoading }: ManagerDashboardProps) {
         </div>
 
         <a
-          href="/tasks"
+          href="/manager/tasks"
           className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium shadow-lg shadow-blue-500/20 transition-all inline-flex items-center gap-2"
         >
-          <span>Manage Team Tasks</span>
+          <span>Manage Department Work</span>
         </a>
       </div>
 
@@ -58,28 +58,37 @@ export function ManagerDashboard({ stats, isLoading }: ManagerDashboardProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Team Members"
-          value={stats?.totalTeamMembers || 2}
+          value={stats?.totalTeamMembers || 0}
           subtitle="Assigned to department"
           icon={Users}
           accentColor={config?.color || '#3B82F6'}
         />
         <StatCard
           title="Active Projects"
-          value={stats?.activeProjectsCount || 1}
+          value={stats?.activeProjectsCount || 0}
           subtitle="Department deliverables"
           icon={FolderKanban}
           accentColor="#8B5CF6"
         />
         <StatCard
-          title="In Progress"
-          value={stats?.tasksByStatus?.[TaskStatus.IN_PROGRESS] || 0}
-          subtitle="Currently active tasks"
+          title="In Progress / Review"
+          value={
+            (stats?.workItemsByStatus?.['IN_PROGRESS'] || 0) +
+            (stats?.workItemsByStatus?.['IN_REVIEW'] || 0) +
+            (stats?.workItemsByStatus?.['SCHEDULED'] || 0)
+          }
+          subtitle="Currently active deliverables"
           icon={Clock}
           accentColor="#F59E0B"
         />
         <StatCard
-          title="Completed"
-          value={stats?.tasksByStatus?.[TaskStatus.COMPLETED] || 0}
+          title="Completed / Done"
+          value={
+            (stats?.workItemsByStatus?.['COMPLETED'] || 0) +
+            (stats?.workItemsByStatus?.['CLOSED'] || 0) +
+            (stats?.workItemsByStatus?.['POSTED'] || 0) +
+            (stats?.workItemsByStatus?.['APPROVED'] || 0)
+          }
           subtitle="Shipped deliverables"
           icon={CheckCircle2}
           accentColor="#10B981"
@@ -102,7 +111,7 @@ export function ManagerDashboard({ stats, isLoading }: ManagerDashboardProps) {
                 <div key={task.id} className="py-3 flex items-center justify-between text-xs">
                   <div>
                     <p className="font-semibold text-gray-200">{task.title}</p>
-                    <p className="text-gray-400 text-[11px] mt-0.5">{task.project?.title}</p>
+                    <p className="text-gray-400 text-[11px] mt-0.5">{task.project?.title || task.type}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge status={task.status} />
@@ -118,16 +127,16 @@ export function ManagerDashboard({ stats, isLoading }: ManagerDashboardProps) {
           </div>
         </Card>
 
-        {/* Task Priority Breakdown */}
+        {/* Task Status Breakdown */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-400" />
-              <span>Task Status Distribution</span>
+              <span>Work Item Status Distribution</span>
             </CardTitle>
           </CardHeader>
           <div className="space-y-3 pt-2">
-            {Object.entries(stats?.tasksByStatus || {}).map(([status, count]) => (
+            {Object.entries(stats?.workItemsByStatus || {}).map(([status, count]) => (
               <div key={status} className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <Badge status={status} />

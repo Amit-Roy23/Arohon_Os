@@ -22,7 +22,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       secretOrKey: configService.get<string>(
         'JWT_SECRET',
-        'arohon_super_secret_jwt_key_2026_change_in_production',
+        'c77bf42e991ece76fe81f7a56535fcc24f4eacebd9e755bbb62735a119714f8e',
       ),
     });
   }

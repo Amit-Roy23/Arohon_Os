@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -34,4 +34,19 @@ export class UsersController {
   async create(@Body() dto: CreateUserDto) {
     return this.usersService.create(dto);
   }
+
+  @Patch(':id')
+  @Roles(Role.SUPER_ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Update user account' })
+  async update(@Param('id') id: string, @Body() dto: any) {
+    return this.usersService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @Roles(Role.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Deactivate user account' })
+  async delete(@Param('id') id: string) {
+    return this.usersService.delete(id);
+  }
 }
+

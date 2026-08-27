@@ -49,15 +49,15 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   emitTaskUpdated(departmentId: string, task: any) {
-    this.server.to(`department:${departmentId}`).emit('task:updated', task);
-    this.server.emit('global:task_activity', task);
+    this.server?.to(`department:${departmentId}`)?.emit('task:updated', task);
+    this.server?.emit('global:task_activity', task);
   }
 
   emitPresenceChanged(userId: string, status: string) {
-    this.server.emit('presence:changed', { userId, status, timestamp: new Date() });
+    this.server?.emit('presence:changed', { userId, status, timestamp: new Date() });
   }
 
   emitNotification(userId: string, notification: any) {
-    this.server.to(`user:${userId}`).emit('notification:new', notification);
+    this.server?.to(`user:${userId}`)?.emit('notification:new', notification);
   }
 }

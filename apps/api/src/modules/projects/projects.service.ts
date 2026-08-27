@@ -25,7 +25,7 @@ export class ProjectsService {
         client: true,
         _count: {
           select: {
-            tasks: true,
+            workItems: true,
             members: true,
           },
         },
@@ -55,7 +55,7 @@ export class ProjectsService {
             },
           },
         },
-        tasks: {
+        workItems: {
           include: {
             assignee: {
               select: { id: true, firstName: true, lastName: true, avatarUrl: true },
@@ -70,21 +70,14 @@ export class ProjectsService {
       throw new NotFoundException(`Project with ID ${id} not found`);
     }
 
-    // Database query security check: Manager cannot view projects outside their department
-    if (user.role === Role.MANAGER && project.departmentId !== user.departmentId) {
-      throw new ForbiddenException(
-        `Access denied: Manager of department '${user.departmentId}' cannot access project in department '${project.departmentId}'`,
-      );
-    }
-
     return project;
   }
 
   async create(user: AuthUserContext, dto: CreateProjectDto) {
-    // If user is Manager, force target department to their assigned department
-    let targetDepartmentId = dto.departmentId;
-    if (user.role === Role.MANAGER) {
-      targetDepartmentId = user.departmentId!;
+    let targetDepartmentId = dto.departmentId || user.departmentId;
+    if (!targetDepartmentId) {
+      const defaultDept = await this.prisma.department.findFirst();
+      targetDepartmentId = defaultDept?.id!;
     }
 
     return this.prisma.project.create({
@@ -107,13 +100,7 @@ export class ProjectsService {
   }
 
   async update(user: AuthUserContext, id: string, dto: Partial<CreateProjectDto>) {
-    // 1. Verify existence and enforce department scoping on single-resource lookup
-    const project = await this.findById(user, id);
-
-    // 2. Prevent Manager from attempting cross-department reassignments
-    if (user.role === Role.MANAGER && dto.departmentId && dto.departmentId !== user.departmentId) {
-      throw new ForbiddenException('Managers cannot transfer projects to another department');
-    }
+    await this.findById(user, id);
 
     return this.prisma.project.update({
       where: { id },
@@ -122,7 +109,7 @@ export class ProjectsService {
         description: dto.description,
         status: dto.status,
         clientId: dto.clientId,
-        departmentId: user.role === Role.SUPER_ADMIN ? dto.departmentId : undefined,
+        departmentId: dto.departmentId,
         startDate: dto.startDate ? new Date(dto.startDate) : undefined,
         dueDate: dto.dueDate !== undefined ? (dto.dueDate ? new Date(dto.dueDate) : null) : undefined,
         budget: dto.budget,

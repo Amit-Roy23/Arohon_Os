@@ -5,10 +5,10 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { CreateTaskDto, UpdateTaskDto, TaskStatus, TaskPriority, Role } from '@arohon/shared';
+import { CreateWorkItemDto, UpdateWorkItemDto, WorkItemStatus, TaskPriority, Role } from '@arohon/shared';
 import { AuthUserContext } from '../../common/utils/department-scope.util';
 
-@ApiTags('Tasks')
+@ApiTags('Tasks (Legacy Route Alias to WorkItems)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('tasks')
@@ -21,7 +21,7 @@ export class TasksController {
     @CurrentUser() user: AuthUserContext,
     @Query('projectId') projectId?: string,
     @Query('departmentId') departmentId?: string,
-    @Query('status') status?: TaskStatus,
+    @Query('status') status?: WorkItemStatus,
     @Query('priority') priority?: TaskPriority,
     @Query('assigneeId') assigneeId?: string,
   ) {
@@ -42,7 +42,7 @@ export class TasksController {
 
   @Post()
   @ApiOperation({ summary: 'Create new task' })
-  async create(@CurrentUser() user: AuthUserContext, @Body() dto: CreateTaskDto) {
+  async create(@CurrentUser() user: AuthUserContext, @Body() dto: CreateWorkItemDto) {
     return this.tasksService.create(user, dto);
   }
 
@@ -51,7 +51,7 @@ export class TasksController {
   async update(
     @CurrentUser() user: AuthUserContext,
     @Param('id') id: string,
-    @Body() dto: UpdateTaskDto,
+    @Body() dto: UpdateWorkItemDto,
   ) {
     return this.tasksService.update(user, id, dto);
   }
@@ -61,7 +61,7 @@ export class TasksController {
   async patch(
     @CurrentUser() user: AuthUserContext,
     @Param('id') id: string,
-    @Body() dto: UpdateTaskDto,
+    @Body() dto: UpdateWorkItemDto,
   ) {
     return this.tasksService.update(user, id, dto);
   }
@@ -71,5 +71,21 @@ export class TasksController {
   @ApiOperation({ summary: 'Delete task (Enforces department scoping)' })
   async delete(@CurrentUser() user: AuthUserContext, @Param('id') id: string) {
     return this.tasksService.delete(user, id);
+  }
+
+  @Post(':id/comments')
+  @ApiOperation({ summary: 'Add a comment to task' })
+  async addComment(
+    @CurrentUser() user: AuthUserContext,
+    @Param('id') id: string,
+    @Body() dto: { content: string },
+  ) {
+    return this.tasksService.addComment(user, id, dto.content);
+  }
+
+  @Get(':id/comments')
+  @ApiOperation({ summary: 'Get comments for a task' })
+  async getComments(@CurrentUser() user: AuthUserContext, @Param('id') id: string) {
+    return this.tasksService.getComments(user, id);
   }
 }

@@ -38,8 +38,16 @@ export default function SettingsPage() {
               <p className="font-semibold text-gray-200">{user?.email}</p>
             </div>
             <div>
-              <label className="text-gray-400 block mb-1">Assigned Role</label>
-              <Badge variant={user?.role === Role.SUPER_ADMIN ? 'danger' : 'purple'}>
+              <label className="text-gray-400 block mb-1">Phone Number</label>
+              <p className="font-semibold text-cyan-400 font-mono">{user?.phone || 'Not provided'}</p>
+            </div>
+            <div>
+              <label className="text-gray-400 block mb-1">Job Title / Role</label>
+              <p className="font-semibold text-gray-200">{user?.jobTitle || user?.jobRole || 'Specialist'}</p>
+            </div>
+            <div>
+              <label className="text-gray-400 block mb-1">Assigned System Role</label>
+              <Badge variant={user?.role === Role.SUPER_ADMIN ? 'danger' : user?.role === Role.MANAGER ? 'purple' : 'default'}>
                 {user?.role}
               </Badge>
             </div>

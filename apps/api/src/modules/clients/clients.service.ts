@@ -33,7 +33,7 @@ export class ClientsService {
         projects: {
           include: {
             department: true,
-            _count: { select: { tasks: true } },
+            _count: { select: { workItems: true } },
           },
         },
         contacts: true,
@@ -65,4 +65,19 @@ export class ClientsService {
       },
     });
   }
+
+  async update(id: string, dto: any) {
+    return this.prisma.client.update({
+      where: { id },
+      data: dto,
+    });
+  }
+
+  async delete(id: string) {
+    return this.prisma.client.update({
+      where: { id },
+      data: { isActive: false },
+    });
+  }
 }
+

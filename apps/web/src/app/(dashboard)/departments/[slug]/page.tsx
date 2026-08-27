@@ -4,11 +4,11 @@ import React from 'react';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../../lib/api-client';
-import { DepartmentCode, IDepartment, ITask, IProject } from '@arohon/shared';
+import { DepartmentCode, IDepartment, IWorkItem, IProject } from '@arohon/shared';
 import { DEPARTMENT_CONFIG } from '../../../../lib/constants';
 import { Card, CardHeader, CardTitle } from '../../../../components/ui/Card';
 import { Badge } from '../../../../components/ui/Badge';
-import { Users, FolderKanban, CheckSquare, Globe, Smartphone, Code2, TrendingUp, Share2 } from 'lucide-react';
+import { Users, FolderKanban, CheckSquare, Globe, Smartphone, Code2, TrendingUp, Share2, PhoneCall } from 'lucide-react';
 
 export default function DepartmentPage() {
   const params = useParams();
@@ -21,6 +21,7 @@ export default function DepartmentPage() {
     'software-development': DepartmentCode.SOFTWARE_DEV,
     'digital-marketing': DepartmentCode.DIGITAL_MARKETING,
     'social-media': DepartmentCode.SOCIAL_MEDIA,
+    'sales-telecalling': DepartmentCode.SALES_TELECALLING,
   };
 
   const code = codeMapping[slug] || DepartmentCode.WEB_DEV;
@@ -31,9 +32,9 @@ export default function DepartmentPage() {
     queryFn: () => apiClient<any>(`/departments/code/${code}`),
   });
 
-  const { data: tasks = [] } = useQuery<ITask[]>({
-    queryKey: ['tasks', 'department', department?.id],
-    queryFn: () => apiClient<ITask[]>(`/tasks?departmentId=${department?.id}`),
+  const { data: workItems = [] } = useQuery<IWorkItem[]>({
+    queryKey: ['work-items', 'department', department?.id],
+    queryFn: () => apiClient<IWorkItem[]>(`/work-items?departmentId=${department?.id}`),
     enabled: !!department?.id,
   });
 
@@ -43,6 +44,7 @@ export default function DepartmentPage() {
     [DepartmentCode.SOFTWARE_DEV]: Code2,
     [DepartmentCode.DIGITAL_MARKETING]: TrendingUp,
     [DepartmentCode.SOCIAL_MEDIA]: Share2,
+    [DepartmentCode.SALES_TELECALLING]: PhoneCall,
   };
 
   const Icon = icons[code] || Globe;
@@ -55,21 +57,21 @@ export default function DepartmentPage() {
           <div
             className="p-3.5 rounded-xl border"
             style={{
-              backgroundColor: `${config.color}15`,
-              borderColor: `${config.color}30`,
-              color: config.color,
+              backgroundColor: `${config?.color || '#3B82F6'}15`,
+              borderColor: `${config?.color || '#3B82F6'}30`,
+              color: config?.color || '#3B82F6',
             }}
           >
             <Icon className="w-7 h-7" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-gray-100">{config.name}</h1>
-              <span className={`px-2 py-0.5 rounded text-xs font-mono font-bold border ${config.badgeBg} ${config.badgeText}`}>
+              <h1 className="text-2xl font-bold text-gray-100">{config?.name || code}</h1>
+              <span className={`px-2 py-0.5 rounded text-xs font-mono font-bold border ${config?.badgeBg || ''} ${config?.badgeText || ''}`}>
                 {code}
               </span>
             </div>
-            <p className="text-xs text-gray-400 mt-1">{config.description}</p>
+            <p className="text-xs text-gray-400 mt-1">{config?.description}</p>
           </div>
         </div>
       </div>
@@ -97,14 +99,14 @@ export default function DepartmentPage() {
                   </div>
                 </div>
                 <Badge variant={member.role === 'MANAGER' ? 'purple' : 'default'}>
-                  {member.role === 'MANAGER' ? 'Lead' : 'Dev'}
+                  {member.role === 'MANAGER' ? 'Lead' : 'Member'}
                 </Badge>
               </div>
             ))}
           </div>
         </Card>
 
-        {/* Department Projects & Tasks */}
+        {/* Department Projects & Deliverables */}
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -122,7 +124,7 @@ export default function DepartmentPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge status={project.status} />
-                  <span className="font-mono text-gray-400">{project._count?.tasks || 0} Tasks</span>
+                  <span className="font-mono text-gray-400">{project._count?.workItems || 0} Items</span>
                 </div>
               </div>
             ))}

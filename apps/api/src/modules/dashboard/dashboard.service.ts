@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { IBossDashboardStats, IManagerDepartmentStats, Role, TaskStatus, TaskPriority, DepartmentCode } from '@arohon/shared';
+import {
+  IBossDashboardStats,
+  IManagerDepartmentStats,
+  Role,
+  AccountStatus,
+  WorkItemType,
+  WorkItemStatus,
+  DepartmentCode,
+} from '@arohon/shared';
 import { AuthUserContext } from '../../common/utils/department-scope.util';
 
 @Injectable()
@@ -8,49 +16,76 @@ export class DashboardService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Generates Boss / Super Admin Command Center real-time metrics across all 5 departments.
+   * Generates Boss / Super Admin Command Center real-time metrics across all 6 departments.
    */
   async getBossOverview(): Promise<IBossDashboardStats> {
     const [
       totalEmployees,
+      totalProjects,
       activeProjects,
-      totalTasksToday,
-      overdueTasksCount,
+      totalWorkItems,
+      totalRosterCount,
+      pendingApprovalsCount,
+      allWorkItems,
+      overdueWorkItemsList,
       departments,
-      recentAuditLogs,
     ] = await Promise.all([
       this.prisma.user.count({ where: { isActive: true, role: { not: Role.SUPER_ADMIN } } }),
+      this.prisma.project.count(),
       this.prisma.project.count({ where: { status: { in: ['IN_PROGRESS', 'PLANNING', 'IN_REVIEW'] } } }),
-      this.prisma.task.count({ where: { status: { not: TaskStatus.COMPLETED } } }),
-      this.prisma.task.count({
+      this.prisma.workItem.count(),
+      this.prisma.employeeRoster.count(),
+      this.prisma.user.count({ where: { accountStatus: AccountStatus.PENDING_APPROVAL } }),
+      this.prisma.workItem.findMany({ select: { status: true, type: true } }),
+      this.prisma.workItem.findMany({
         where: {
           dueDate: { lt: new Date() },
-          status: { not: TaskStatus.COMPLETED },
+          status: { notIn: [WorkItemStatus.COMPLETED, WorkItemStatus.CLOSED, WorkItemStatus.POSTED, WorkItemStatus.APPROVED] as any },
         },
+        include: {
+          project: { select: { id: true, title: true, code: true } },
+          department: { select: { id: true, name: true, code: true, color: true } },
+          assignee: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
+        },
+        orderBy: { dueDate: 'asc' },
+        take: 10,
       }),
       this.prisma.department.findMany({
         include: {
           _count: {
-            select: { users: true, projects: true, tasks: true },
+            select: { users: true, projects: true, workItems: true },
           },
-          tasks: {
+          workItems: {
             select: { status: true, dueDate: true },
           },
         },
       }),
-      this.prisma.auditLog.findMany({
-        take: 10,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          user: { select: { firstName: true, lastName: true, avatarUrl: true } },
-        },
-      }),
     ]);
 
+    const workItemsByStatus: Record<string, number> = {};
+    const workItemsByType: Record<WorkItemType, number> = {
+      [WorkItemType.TASK]: 0,
+      [WorkItemType.CALL_TASK]: 0,
+      [WorkItemType.CONTENT_POST]: 0,
+      [WorkItemType.DESIGN_REQUEST]: 0,
+    };
+
+    for (const item of allWorkItems) {
+      workItemsByStatus[item.status] = (workItemsByStatus[item.status] || 0) + 1;
+      if (workItemsByType[item.type as WorkItemType] !== undefined) {
+        workItemsByType[item.type as WorkItemType]++;
+      }
+    }
+
     const departmentBreakdown = departments.map((d) => {
-      const completedTasks = d.tasks.filter((t) => t.status === TaskStatus.COMPLETED).length;
-      const overdueTasks = d.tasks.filter(
-        (t) => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== TaskStatus.COMPLETED,
+      const completedWorkItems = d.workItems.filter((w) =>
+        [WorkItemStatus.COMPLETED, WorkItemStatus.CLOSED, WorkItemStatus.POSTED, WorkItemStatus.APPROVED].includes(w.status as any),
+      ).length;
+      const overdueWorkItems = d.workItems.filter(
+        (w) =>
+          w.dueDate &&
+          new Date(w.dueDate) < new Date() &&
+          ![WorkItemStatus.COMPLETED, WorkItemStatus.CLOSED, WorkItemStatus.POSTED, WorkItemStatus.APPROVED].includes(w.status as any),
       ).length;
 
       return {
@@ -58,30 +93,25 @@ export class DashboardService {
         departmentName: d.name,
         departmentCode: d.code as DepartmentCode,
         activeProjects: d._count.projects,
-        totalTasks: d._count.tasks,
-        completedTasks,
-        overdueTasks,
+        totalWorkItems: d._count.workItems,
+        completedWorkItems,
+        overdueWorkItems,
         activeMembers: d._count.users,
       };
     });
 
-    const recentActivity = recentAuditLogs.map((log) => ({
-      id: log.id,
-      action: log.action,
-      entity: log.entity,
-      entityId: log.entityId,
-      userName: log.user ? `${log.user.firstName} ${log.user.lastName}` : 'System',
-      userAvatar: log.user?.avatarUrl,
-      timestamp: log.createdAt,
-    }));
-
     return {
       totalEmployees,
+      totalProjects,
       activeProjects,
-      totalTasksToday,
-      overdueTasksCount,
+      totalWorkItems,
+      totalRosterCount,
+      pendingApprovalsCount,
+      overdueWorkItemsCount: overdueWorkItemsList.length,
+      workItemsByStatus,
+      workItemsByType,
+      overdueWorkItems: overdueWorkItemsList as any,
       departmentBreakdown,
-      recentActivity,
     };
   }
 
@@ -90,71 +120,88 @@ export class DashboardService {
    */
   async getManagerDepartmentOverview(user: AuthUserContext): Promise<IManagerDepartmentStats> {
     const departmentId = user.departmentId;
-    const department = await this.prisma.department.findUnique({
-      where: { id: departmentId || undefined },
-      include: {
-        users: true,
-        projects: { where: { status: { not: 'COMPLETED' } } },
-        tasks: {
-          include: {
-            assignee: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
-            project: { select: { id: true, title: true, code: true } },
-          },
+
+    const [
+      totalTeamMembers,
+      activeProjects,
+      allWorkItems,
+      overdueWorkItemsList,
+      deptRecord,
+      pendingApprovalsCount,
+    ] = await Promise.all([
+      this.prisma.user.count({ where: { isActive: true, role: { not: Role.SUPER_ADMIN } } }),
+      this.prisma.project.findMany({
+        where: { status: { not: 'COMPLETED' } },
+        include: { department: true, client: true },
+      }),
+      this.prisma.workItem.findMany({
+        include: {
+          assignee: { select: { id: true, firstName: true, lastName: true, avatarUrl: true, jobRole: true, jobTitle: true } },
+          project: { select: { id: true, title: true, code: true } },
+          department: { select: { id: true, name: true, code: true, color: true } },
         },
-      },
-    });
+        orderBy: { dueDate: 'asc' },
+      }),
+      this.prisma.workItem.findMany({
+        where: {
+          dueDate: { lt: new Date() },
+          status: { notIn: [WorkItemStatus.COMPLETED, WorkItemStatus.CLOSED, WorkItemStatus.POSTED, WorkItemStatus.APPROVED] as any },
+        },
+        include: {
+          project: { select: { id: true, title: true, code: true } },
+          department: { select: { id: true, name: true, code: true, color: true } },
+          assignee: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
+        },
+        orderBy: { dueDate: 'asc' },
+        take: 10,
+      }),
+      departmentId ? this.prisma.department.findUnique({ where: { id: departmentId } }) : null,
+      this.prisma.user.count({ where: { accountStatus: AccountStatus.PENDING_APPROVAL } }),
+    ]);
 
-    if (!department) {
-      throw new Error('Department not found for manager');
-    }
-
-    const tasksByStatus: Record<TaskStatus, number> = {
-      [TaskStatus.TODO]: 0,
-      [TaskStatus.IN_PROGRESS]: 0,
-      [TaskStatus.IN_REVIEW]: 0,
-      [TaskStatus.BLOCKED]: 0,
-      [TaskStatus.COMPLETED]: 0,
-    };
-
-    const tasksByPriority: Record<TaskPriority, number> = {
-      [TaskPriority.LOW]: 0,
-      [TaskPriority.MEDIUM]: 0,
-      [TaskPriority.HIGH]: 0,
-      [TaskPriority.URGENT]: 0,
+    const workItemsByStatus: Record<string, number> = {};
+    const workItemsByType: Record<WorkItemType, number> = {
+      [WorkItemType.TASK]: 0,
+      [WorkItemType.CALL_TASK]: 0,
+      [WorkItemType.CONTENT_POST]: 0,
+      [WorkItemType.DESIGN_REQUEST]: 0,
     };
 
     const now = new Date();
     const upcomingDeadlines: any[] = [];
-    const overdueTasks: any[] = [];
 
-    for (const t of department.tasks) {
-      if (tasksByStatus[t.status as TaskStatus] !== undefined) {
-        tasksByStatus[t.status as TaskStatus]++;
-      }
-      if (tasksByPriority[t.priority as TaskPriority] !== undefined) {
-        tasksByPriority[t.priority as TaskPriority]++;
+    const closedStatuses = [
+      WorkItemStatus.COMPLETED,
+      WorkItemStatus.CLOSED,
+      WorkItemStatus.POSTED,
+      WorkItemStatus.APPROVED,
+    ];
+
+    for (const item of allWorkItems) {
+      workItemsByStatus[item.status] = (workItemsByStatus[item.status] || 0) + 1;
+      if (workItemsByType[item.type as WorkItemType] !== undefined) {
+        workItemsByType[item.type as WorkItemType]++;
       }
 
-      if (t.dueDate && t.status !== TaskStatus.COMPLETED) {
-        const due = new Date(t.dueDate);
-        if (due < now) {
-          overdueTasks.push(t);
-        } else {
-          upcomingDeadlines.push(t);
+      if (item.dueDate && !closedStatuses.includes(item.status as any)) {
+        const due = new Date(item.dueDate);
+        if (due >= now) {
+          upcomingDeadlines.push(item);
         }
       }
     }
 
     return {
-      departmentId: department.id,
-      departmentName: department.name,
-      departmentCode: department.code as DepartmentCode,
-      totalTeamMembers: department.users.length,
-      activeProjectsCount: department.projects.length,
-      tasksByStatus,
-      tasksByPriority,
+      departmentId: deptRecord?.id || '',
+      departmentName: deptRecord?.name || 'All Operations & Teams',
+      departmentCode: (deptRecord?.code as DepartmentCode) || DepartmentCode.WEB_DEV,
+      totalTeamMembers,
+      pendingApprovalsCount,
+      activeProjectsCount: activeProjects.length,
+      workItemsByStatus,
+      workItemsByType,
       upcomingDeadlines: upcomingDeadlines.slice(0, 5),
-      overdueTasks: overdueTasks.slice(0, 5),
+      overdueWorkItems: overdueWorkItemsList.slice(0, 5) as any,
     };
   }
 }

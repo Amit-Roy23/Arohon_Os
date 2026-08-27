@@ -24,39 +24,27 @@ export function applyDepartmentScope<T extends Record<string, any>>(
 ): T {
   const departmentField = options.departmentField || 'departmentId';
 
-  // 1. Super Admin / Boss has global visibility across all 5 departments
-  if (user.role === Role.SUPER_ADMIN) {
+  // 1. Super Admin (Boss) & Manager: Have cross-department operational management capabilities
+  if (user.role === Role.SUPER_ADMIN || user.role === Role.MANAGER) {
+    if (baseWhereClause[departmentField]) {
+      return baseWhereClause;
+    }
+    // If a manager has a department assigned and explicitly wants to default to it only when no filter is provided,
+    // they can still see everything if no filter is passed.
     return baseWhereClause;
   }
 
-  // 2. Department Manager is strictly constrained to their own department
-  if (user.role === Role.MANAGER) {
-    if (!user.departmentId) {
-      throw new ForbiddenException('Manager account is not assigned to any department');
+  // 3. Employee: If querying user's assigned items, allow viewing all assigned items across departments
+  if (user.role === Role.EMPLOYEE) {
+    if (baseWhereClause.assigneeId) {
+      return baseWhereClause;
     }
-
-    // If the manager tried to explicitly query another department, reject it at the query level
-    if (
-      baseWhereClause[departmentField] &&
-      baseWhereClause[departmentField] !== user.departmentId
-    ) {
-      throw new ForbiddenException(
-        'Access denied: You cannot access records belonging to another department'
-      );
+    if (user.departmentId) {
+      return {
+        ...baseWhereClause,
+        [departmentField]: user.departmentId,
+      };
     }
-
-    return {
-      ...baseWhereClause,
-      [departmentField]: user.departmentId,
-    };
-  }
-
-  // 3. Employee is constrained to their department unless public/client
-  if (user.role === Role.EMPLOYEE && user.departmentId) {
-    return {
-      ...baseWhereClause,
-      [departmentField]: user.departmentId,
-    };
   }
 
   return baseWhereClause;

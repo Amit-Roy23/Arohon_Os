@@ -1,12 +1,12 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
-// In local development, pre-load root .env before NestJS bootstrap
-if (process.env.NODE_ENV !== 'production') {
-  dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
-  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-  dotenv.config();
-}
+// Pre-load root .env before NestJS bootstrap
+dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), '../..', '.env'), override: true });
+dotenv.config({ path: path.resolve(__dirname, '../../../.env'), override: true });
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env'), override: true });
+dotenv.config({ override: true });
 
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';

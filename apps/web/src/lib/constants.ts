@@ -42,7 +42,7 @@ export const DEPARTMENT_CONFIG: Record<
   [DepartmentCode.DIGITAL_MARKETING]: {
     name: 'Digital Marketing',
     slug: 'digital-marketing',
-    description: 'SEO, Google/Meta Ads, Conversion Funnels',
+    description: 'SEO, Google/Meta Ads, Conversion Funnels & Design',
     color: '#F59E0B',
     badgeBg: 'bg-amber-500/10 border-amber-500/30',
     badgeText: 'text-amber-400',
@@ -51,10 +51,19 @@ export const DEPARTMENT_CONFIG: Record<
   [DepartmentCode.SOCIAL_MEDIA]: {
     name: 'Social Media Handling',
     slug: 'social-media',
-    description: 'Viral Reels, Content Calendars, & Influencer Campaigns',
+    description: 'Viral Reels, Content Calendars, & Creative Posts',
     color: '#EC4899',
     badgeBg: 'bg-pink-500/10 border-pink-500/30',
     badgeText: 'text-pink-400',
     icon: 'Share2',
+  },
+  [DepartmentCode.SALES_TELECALLING]: {
+    name: 'Sales & Telecalling',
+    slug: 'sales-telecalling',
+    description: 'Outbound sales leads, client discovery calls, & demo follow-ups',
+    color: '#06B6D4',
+    badgeBg: 'bg-cyan-500/10 border-cyan-500/30',
+    badgeText: 'text-cyan-400',
+    icon: 'PhoneCall',
   },
 };

@@ -47,7 +47,7 @@ export class StorageService {
     const uniqueId = crypto.randomUUID();
     const fileExtension = dto.fileName.split('.').pop() || 'dat';
     const sanitizedFileName = dto.fileName.replace(/[^a-zA-Z0-9.-]/g, '_');
-    const storageKey = `tasks/${dto.taskId || 'general'}/${uniqueId}-${sanitizedFileName}`;
+    const storageKey = `work-items/${dto.workItemId || (dto as any).taskId || 'general'}/${uniqueId}-${sanitizedFileName}`;
 
     try {
       const command = new PutObjectCommand({

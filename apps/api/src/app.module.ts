@@ -10,7 +10,10 @@ import { UsersModule } from './modules/users/users.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { ClientsModule } from './modules/clients/clients.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { WorkItemsModule } from './modules/work-items/work-items.module';
 import { TasksModule } from './modules/tasks/tasks.module';
+import { RosterModule } from './modules/roster/roster.module';
+import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
@@ -37,7 +40,10 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
     DepartmentsModule,
     ClientsModule,
     ProjectsModule,
+    WorkItemsModule,
     TasksModule,
+    RosterModule,
+    ApprovalsModule,
     StorageModule,
     DashboardModule,
     AuditLogsModule,

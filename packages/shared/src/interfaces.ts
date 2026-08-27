@@ -1,9 +1,12 @@
 import {
   Role,
+  AccountStatus,
+  EmployeeRole,
   DepartmentCode,
   ProjectStatus,
-  TaskStatus,
   TaskPriority,
+  WorkItemType,
+  WorkItemStatus,
   AttachmentType,
   AttendanceStatus,
   LivePresenceStatus,
@@ -15,12 +18,31 @@ export interface IUser {
   firstName: string;
   lastName: string;
   role: Role;
+  jobRole?: EmployeeRole | null;
+  accountStatus: AccountStatus;
   departmentId?: string | null;
   department?: IDepartment | null;
   avatarUrl?: string | null;
   phone?: string | null;
   jobTitle?: string | null;
   isActive: boolean;
+  approvedById?: string | null;
+  approvedBy?: IUser | null;
+  approvedAt?: Date | null;
+  rejectionReason?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IEmployeeRoster {
+  id: string;
+  name: string;
+  email: string;
+  expectedRole: EmployeeRole;
+  departmentCode: DepartmentCode;
+  notes?: string | null;
+  isClaimed: boolean;
+  claimedUserId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -34,6 +56,12 @@ export interface IDepartment {
   icon?: string | null;
   createdAt: Date;
   updatedAt: Date;
+  users?: IUser[];
+  _count?: {
+    users?: number;
+    projects?: number;
+    workItems?: number;
+  };
 }
 
 export interface IClient {
@@ -67,30 +95,63 @@ export interface IProject {
   updatedAt: Date;
 }
 
-export interface ITask {
+export interface IWorkItem {
   id: string;
+  type: WorkItemType;
+  status: WorkItemStatus;
   title: string;
   description?: string | null;
-  status: TaskStatus;
   priority: TaskPriority;
-  projectId: string;
-  project?: IProject;
+  dueDate?: Date | null;
+  estimatedHours?: number | null;
+  order: number;
+
+  projectId?: string | null;
+  project?: IProject | null;
+
   departmentId: string;
   department?: IDepartment;
+
   assigneeId?: string | null;
   assignee?: IUser | null;
   creatorId: string;
   creator?: IUser;
-  dueDate?: Date | null;
-  estimatedHours?: number | null;
-  order: number;
+
+  // Role-specific fields
+  contactName?: string | null;
+  phone?: string | null;
+  callPurpose?: string | null;
+  callNotes?: string | null;
+  platform?: string | null;
+  requestedBy?: string | null;
+  metadata?: any;
+
+  comments?: IWorkItemComment[];
+  attachments?: IWorkItemAttachment[];
+  _count?: {
+    comments?: number;
+  };
+
   createdAt: Date;
   updatedAt: Date;
 }
 
-export interface ITaskAttachment {
+// Alias for backwards compatibility
+export type ITask = IWorkItem;
+
+export interface IWorkItemComment {
   id: string;
-  taskId: string;
+  workItemId: string;
+  authorId: string;
+  author?: IUser;
+  content: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IWorkItemAttachment {
+  id: string;
+  workItemId: string;
   fileName: string;
   fileSize: number;
   mimeType: string;
@@ -103,27 +164,24 @@ export interface ITaskAttachment {
 
 export interface IBossDashboardStats {
   totalEmployees: number;
+  totalProjects: number;
   activeProjects: number;
-  totalTasksToday: number;
-  overdueTasksCount: number;
+  totalWorkItems: number;
+  totalRosterCount: number;
+  pendingApprovalsCount: number;
+  overdueWorkItemsCount: number;
+  workItemsByStatus: Record<string, number>;
+  workItemsByType: Record<WorkItemType, number>;
+  overdueWorkItems: IWorkItem[];
   departmentBreakdown: {
     departmentId: string;
     departmentName: string;
     departmentCode: DepartmentCode;
     activeProjects: number;
-    totalTasks: number;
-    completedTasks: number;
-    overdueTasks: number;
+    totalWorkItems: number;
+    completedWorkItems: number;
+    overdueWorkItems: number;
     activeMembers: number;
-  }[];
-  recentActivity: {
-    id: string;
-    action: string;
-    entity: string;
-    entityId: string;
-    userName: string;
-    userAvatar?: string | null;
-    timestamp: Date;
   }[];
 }
 
@@ -132,9 +190,15 @@ export interface IManagerDepartmentStats {
   departmentName: string;
   departmentCode: DepartmentCode;
   totalTeamMembers: number;
+  pendingApprovalsCount: number;
   activeProjectsCount: number;
-  tasksByStatus: Record<TaskStatus, number>;
-  tasksByPriority: Record<TaskPriority, number>;
-  upcomingDeadlines: ITask[];
-  overdueTasks: ITask[];
+  workItemsByStatus: Record<string, number>;
+  workItemsByType: Record<WorkItemType, number>;
+  upcomingDeadlines: IWorkItem[];
+  overdueWorkItems: IWorkItem[];
+}
+
+export interface IPendingApprovalUser extends IUser {
+  matchesRoster: boolean;
+  rosterMatch?: IEmployeeRoster | null;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   FolderKanban,
@@ -12,14 +12,15 @@ import {
   Code2,
   TrendingUp,
   Share2,
-  Activity,
+  PhoneCall,
   ArrowRight,
+  ChevronRight,
 } from 'lucide-react';
 import { StatCard } from '../ui/StatCard';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
-import { Badge } from '../ui/Badge';
+import { Card } from '../ui/Card';
 import { IBossDashboardStats, DepartmentCode } from '@arohon/shared';
 import { DEPARTMENT_CONFIG } from '../../lib/constants';
+import { DepartmentTeamModal } from './DepartmentTeamModal';
 
 interface BossCommandCenterProps {
   stats?: IBossDashboardStats;
@@ -27,12 +28,26 @@ interface BossCommandCenterProps {
 }
 
 export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) {
+  const [selectedDeptCode, setSelectedDeptCode] = useState<DepartmentCode | null>(null);
+  const [selectedDeptName, setSelectedDeptName] = useState<string>('');
+
   const departmentIcons: Record<DepartmentCode, any> = {
     [DepartmentCode.WEB_DEV]: Globe,
     [DepartmentCode.APP_DEV]: Smartphone,
     [DepartmentCode.SOFTWARE_DEV]: Code2,
     [DepartmentCode.DIGITAL_MARKETING]: TrendingUp,
     [DepartmentCode.SOCIAL_MEDIA]: Share2,
+    [DepartmentCode.SALES_TELECALLING]: PhoneCall,
+  };
+
+  const handleOpenDeptModal = (code: DepartmentCode, name: string) => {
+    setSelectedDeptCode(code);
+    setSelectedDeptName(name);
+  };
+
+  const handleCloseDeptModal = () => {
+    setSelectedDeptCode(null);
+    setSelectedDeptName('');
   };
 
   return (
@@ -55,10 +70,10 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
 
         <div className="flex items-center gap-2">
           <a
-            href="/tasks"
+            href="/admin/tasks"
             className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium shadow-lg shadow-blue-500/20 transition-all inline-flex items-center gap-2"
           >
-            <span>Assign New Task</span>
+            <span>Assign New Work Item</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
         </div>
@@ -68,37 +83,35 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Workforce"
-          value={stats?.totalEmployees || 11}
-          subtitle="Across 5 service lines"
+          value={stats?.totalEmployees || 0}
+          subtitle="Across 6 departments"
           icon={Users}
           accentColor="#3B82F6"
-          trend={{ value: '+2 this month', isPositive: true }}
         />
         <StatCard
-          title="Active Projects"
-          value={stats?.activeProjects || 5}
-          subtitle="In flight & on schedule"
+          title="Expected Roster"
+          value={stats?.totalRosterCount || 0}
+          subtitle="Pre-configured hires"
           icon={FolderKanban}
           accentColor="#8B5CF6"
         />
         <StatCard
-          title="Tasks In Flight"
-          value={stats?.totalTasksToday || 12}
+          title="Total Work Items"
+          value={stats?.totalWorkItems || 0}
           subtitle="Assigned across teams"
           icon={CheckCircle2}
           accentColor="#10B981"
         />
         <StatCard
-          title="Overdue / Blocked"
-          value={stats?.overdueTasksCount || 1}
-          subtitle="Requires boss attention"
+          title="Overdue Items"
+          value={stats?.overdueWorkItemsCount || 0}
+          subtitle="Requires attention"
           icon={AlertTriangle}
           accentColor="#F43F5E"
-          trend={{ value: '1 blocked item', isPositive: false }}
         />
       </div>
 
-      {/* 5 Departments Workload Matrix */}
+      {/* 6 Departments Workload Matrix */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
@@ -107,12 +120,12 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
               <span>Department Workload & Delivery Health</span>
             </h2>
             <p className="text-xs text-gray-400">
-              Live capacity and active tasks across all 5 operational divisions.
+              Live capacity and active deliverables. Click any department to view its employee roster.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {(stats?.departmentBreakdown || []).map((dept) => {
             const config = DEPARTMENT_CONFIG[dept.departmentCode] || {
               color: '#3B82F6',
@@ -120,27 +133,31 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
             };
             const Icon = departmentIcons[dept.departmentCode] || Globe;
             const completionRate =
-              dept.totalTasks > 0 ? Math.round((dept.completedTasks / dept.totalTasks) * 100) : 0;
+              dept.totalWorkItems > 0 ? Math.round((dept.completedWorkItems / dept.totalWorkItems) * 100) : 0;
 
             return (
               <Card
                 key={dept.departmentId}
-                className="relative overflow-hidden hover:border-gray-700 transition-all flex flex-col justify-between"
+                onClick={() => handleOpenDeptModal(dept.departmentCode, dept.departmentName)}
+                className="relative overflow-hidden hover:border-gray-600 hover:shadow-xl hover:shadow-blue-500/5 transition-all flex flex-col justify-between cursor-pointer group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div
-                      className="p-2 rounded-lg"
+                      className="p-2 rounded-lg transition-transform group-hover:scale-110"
                       style={{ backgroundColor: `${config.color}15`, color: config.color }}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
-                    <span className="text-xs font-mono font-medium text-gray-400">
-                      {dept.activeMembers} Devs/Staff
+                    <span className="text-xs font-mono font-medium text-gray-400 group-hover:text-blue-400 flex items-center gap-1 transition-colors">
+                      <span>{dept.activeMembers} Members</span>
+                      <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                     </span>
                   </div>
 
-                  <h3 className="text-sm font-semibold text-gray-100">{dept.departmentName}</h3>
+                  <h3 className="text-sm font-semibold text-gray-100 group-hover:text-white transition-colors">
+                    {dept.departmentName}
+                  </h3>
 
                   <div className="mt-4 space-y-2 text-xs">
                     <div className="flex justify-between text-gray-400">
@@ -148,15 +165,15 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
                       <span className="font-semibold text-gray-200">{dept.activeProjects}</span>
                     </div>
                     <div className="flex justify-between text-gray-400">
-                      <span>Total Tasks:</span>
-                      <span className="font-semibold text-gray-200">{dept.totalTasks}</span>
+                      <span>Total Work Items:</span>
+                      <span className="font-semibold text-gray-200">{dept.totalWorkItems}</span>
                     </div>
                     <div className="flex justify-between text-gray-400">
-                      <span>Overdue / Risk:</span>
+                      <span>Overdue Items:</span>
                       <span
-                        className={dept.overdueTasks > 0 ? 'font-bold text-rose-400' : 'text-emerald-400'}
+                        className={dept.overdueWorkItems > 0 ? 'font-bold text-rose-400' : 'text-emerald-400'}
                       >
-                        {dept.overdueTasks}
+                        {dept.overdueWorkItems}
                       </span>
                     </div>
                   </div>
@@ -164,7 +181,7 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
 
                 <div className="mt-4 pt-3 border-t border-gray-800/80">
                   <div className="flex justify-between text-[11px] text-gray-400 mb-1">
-                    <span>Task Completion</span>
+                    <span>Item Completion</span>
                     <span>{completionRate}%</span>
                   </div>
                   <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
@@ -180,47 +197,13 @@ export function BossCommandCenter({ stats, isLoading }: BossCommandCenterProps) 
         </div>
       </div>
 
-      {/* Activity Log / Boss Audit Trail */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-blue-400" />
-            <span>Recent System Activity & Audit Trail</span>
-          </CardTitle>
-          <span className="text-xs text-gray-400">Live operational stream</span>
-        </CardHeader>
-
-        <div className="divide-y divide-gray-800/60">
-          {(stats?.recentActivity || []).length > 0 ? (
-            stats?.recentActivity.map((activity) => (
-              <div key={activity.id} className="py-3 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center font-bold text-gray-300">
-                    {activity.userName[0]}
-                  </div>
-                  <div>
-                    <span className="font-semibold text-gray-200">{activity.userName}</span>
-                    <span className="text-gray-400 ml-2">
-                      performed <span className="font-mono text-blue-400">{activity.action}</span> on{' '}
-                      <span className="text-gray-300">{activity.entity}</span>
-                    </span>
-                  </div>
-                </div>
-                <span className="text-gray-400 font-mono">
-                  {new Date(activity.timestamp).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </div>
-            ))
-          ) : (
-            <div className="py-6 text-center text-xs text-gray-400">
-              System initialized and ready. All employee activities will log here in real time.
-            </div>
-          )}
-        </div>
-      </Card>
+      {/* Department Team Modal */}
+      <DepartmentTeamModal
+        isOpen={!!selectedDeptCode}
+        onClose={handleCloseDeptModal}
+        departmentCode={selectedDeptCode}
+        departmentName={selectedDeptName}
+      />
     </div>
   );
 }
