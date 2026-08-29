@@ -12,7 +12,7 @@
     "migrate": "dotenv -e ../../.env -- prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "seed": "dotenv -e ../../.env -- ts-node prisma/seed.ts",
-    "seed:prod": "ts-node prisma/seed.ts",
+    "seed:prod": "ts-node prisma/seed.prod.ts",
     "studio": "dotenv -e ../../.env -- prisma studio"
   },
   "dependencies": {
