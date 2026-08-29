@@ -502,7 +502,7 @@ export default function ManagerTasksPage() {
       {/* Work Item Details & Work Brief Modal (Full-Screen Studio Workspace) */}
       {selectedDetailItem && (
         <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 md:p-6 animate-in fade-in duration-200 overflow-hidden">
-          <div className="relative bg-gradient-to-b from-gray-900 via-gray-900/98 to-gray-950 border border-gray-700/80 rounded-2xl w-full max-w-6xl h-full max-h-[95vh] flex flex-col shadow-[0_25px_80px_rgba(0,0,0,0.9)] ring-1 ring-white/10 my-auto overflow-hidden">
+          <div className="relative bg-gradient-to-b from-gray-900 via-gray-900/98 to-gray-950 border border-gray-700/80 rounded-2xl w-full max-w-6xl h-[92vh] sm:h-[94vh] flex flex-col shadow-[0_25px_80px_rgba(0,0,0,0.9)] ring-1 ring-white/10 overflow-hidden">
             
             {/* Top Accent Gradient Bar */}
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 via-blue-500 to-emerald-500 z-30" />
