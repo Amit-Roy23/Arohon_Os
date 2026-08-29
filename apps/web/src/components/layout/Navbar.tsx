@@ -15,9 +15,11 @@ import {
   Info,
   AlertCircle,
   Volume2,
+  Menu,
 } from 'lucide-react';
 import { useAuth } from '../../providers/AuthProvider';
 import { useTheme } from '../../providers/ThemeProvider';
+import { useSidebar } from '../../providers/SidebarProvider';
 import { Button } from '../ui/Button';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../lib/api-client';
@@ -37,6 +39,7 @@ interface INotification {
 export function Navbar() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { toggleMobile } = useSidebar();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -146,18 +149,31 @@ export function Navbar() {
   };
 
   return (
-    <header className="h-16 border-b border-gray-800/80 bg-gray-950/70 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
+    <header className="h-16 border-b border-gray-800/80 bg-gray-950/70 backdrop-blur-xl px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
+      {/* Left Area: Mobile Hamburger + Workspace Indicator */}
       <div className="flex items-center gap-3">
-        <span className="text-sm font-semibold text-gray-200">
-          {getWorkspaceTitle()}
-        </span>
+        <button
+          onClick={toggleMobile}
+          className="lg:hidden p-2 rounded-xl bg-gray-900 border border-gray-800 text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
+          aria-label="Open Mobile Menu"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-2">
+          <div className="hidden sm:flex w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="text-sm font-bold text-gray-100 tracking-tight">
+            {getWorkspaceTitle()}
+          </span>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3.5">
+      {/* Right Area: Actions, Theme, Notifications & User */}
+      <div className="flex items-center gap-2 sm:gap-3">
         {/* Light / Dark Mode Toggle */}
         <button
           onClick={toggleTheme}
-          className="p-2 rounded-lg bg-gray-900/80 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-amber-400 transition-colors"
+          className="p-2 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-amber-400 transition-all shadow-sm active:scale-95"
           title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
         >
           {theme === 'dark' ? (
@@ -171,7 +187,7 @@ export function Navbar() {
         <div className="relative" ref={notifRef}>
           <button
             onClick={() => setIsNotifOpen(!isNotifOpen)}
-            className="relative p-2 rounded-lg bg-gray-900/80 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-blue-400 transition-colors"
+            className="relative p-2 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-blue-400 transition-all shadow-sm active:scale-95"
             title="Notifications"
           >
             <Bell className="w-4 h-4" />
@@ -184,11 +200,11 @@ export function Navbar() {
 
           {/* Notifications Dropdown */}
           {isNotifOpen && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-gray-900 border border-gray-800 shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="p-3.5 border-b border-gray-800 flex items-center justify-between bg-gray-950/60">
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-gray-900 border border-gray-800 shadow-2xl z-50 overflow-hidden animate-fade-in">
+              <div className="p-3.5 border-b border-gray-800 flex items-center justify-between bg-gray-950/80">
                 <div className="flex items-center gap-2">
                   <Bell className="w-4 h-4 text-blue-400" />
-                  <span className="text-xs font-bold text-gray-200">Notifications</span>
+                  <span className="text-xs font-bold text-gray-200">Live Notifications</span>
                   {unreadCount > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">
                       {unreadCount} new
@@ -198,9 +214,9 @@ export function Navbar() {
                 {unreadCount > 0 && (
                   <button
                     onClick={() => markAllReadMutation.mutate()}
-                    className="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium transition-colors"
+                    className="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1 font-semibold transition-colors"
                   >
-                    <CheckCheck className="w-3 h-3" />
+                    <CheckCheck className="w-3.5 h-3.5" />
                     <span>Mark all read</span>
                   </button>
                 )}
@@ -209,15 +225,15 @@ export function Navbar() {
               {/* Push Permission Prompt */}
               {pushPermission !== 'granted' && (
                 <div className="p-2.5 bg-blue-500/10 border-b border-blue-500/20 flex items-center justify-between gap-2">
-                  <div className="text-[11px] text-blue-300 flex items-center gap-1.5">
+                  <div className="text-[11px] text-blue-300 flex items-center gap-1.5 font-medium">
                     <Volume2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>Enable desktop push alerts</span>
+                    <span>Enable push alerts</span>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={requestPushPermission}
-                    className="text-[10px] py-1 px-2 h-auto border-blue-500/30 text-blue-300 hover:bg-blue-600 hover:text-white"
+                    className="text-[10px] py-1 px-2 h-auto border-blue-500/30 text-blue-300 hover:bg-blue-600 hover:text-white rounded-lg"
                   >
                     Enable
                   </Button>
@@ -227,9 +243,9 @@ export function Navbar() {
               {/* Notifications List */}
               <div className="max-h-80 overflow-y-auto divide-y divide-gray-800/50">
                 {notifications.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-gray-400">
-                    <Bell className="w-6 h-6 text-gray-600 mx-auto mb-2 opacity-50" />
-                    <p>No notifications yet</p>
+                  <div className="p-8 text-center text-xs text-gray-400">
+                    <Bell className="w-7 h-7 text-gray-600 mx-auto mb-2 opacity-50" />
+                    <p className="font-medium">No notifications yet</p>
                   </div>
                 ) : (
                   notifications.map((item) => (
@@ -242,15 +258,15 @@ export function Navbar() {
                     >
                       <div className="mt-0.5 shrink-0">
                         {item.type === 'TASK_ASSIGNED' ? (
-                          <div className="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center border border-blue-500/30">
+                          <div className="w-7 h-7 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center border border-blue-500/30">
                             <ClipboardList className="w-3.5 h-3.5" />
                           </div>
                         ) : item.type === 'ALERT' ? (
-                          <div className="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center border border-rose-500/30">
+                          <div className="w-7 h-7 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center border border-rose-500/30">
                             <AlertCircle className="w-3.5 h-3.5" />
                           </div>
                         ) : (
-                          <div className="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-500/30">
+                          <div className="w-7 h-7 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-500/30">
                             <Info className="w-3.5 h-3.5" />
                           </div>
                         )}
@@ -265,7 +281,7 @@ export function Navbar() {
                           >
                             {item.title}
                           </p>
-                          <span className="text-[10px] text-gray-500 shrink-0">
+                          <span className="text-[10px] text-gray-500 shrink-0 font-mono">
                             {formatTimeAgo(item.createdAt)}
                           </span>
                         </div>
@@ -275,7 +291,7 @@ export function Navbar() {
                       </div>
 
                       {!item.isRead && (
-                        <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5" />
+                        <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5 shadow-sm shadow-blue-500" />
                       )}
                     </div>
                   ))
@@ -283,11 +299,11 @@ export function Navbar() {
               </div>
 
               {notifications.length > 0 && (
-                <div className="p-2 border-t border-gray-800 bg-gray-950/40 text-center">
+                <div className="p-2.5 border-t border-gray-800 bg-gray-950/60 text-center">
                   <Link
                     href="/my-tasks"
                     onClick={() => setIsNotifOpen(false)}
-                    className="text-[11px] text-gray-400 hover:text-blue-400 font-medium transition-colors"
+                    className="text-[11px] text-gray-400 hover:text-blue-400 font-semibold transition-colors"
                   >
                     View All Assigned Tasks &rarr;
                   </Link>
@@ -298,11 +314,11 @@ export function Navbar() {
         </div>
 
         {/* User Info */}
-        <div className="text-right hidden sm:block">
-          <p className="text-xs font-semibold text-gray-200">
+        <div className="text-right hidden md:block">
+          <p className="text-xs font-bold text-gray-200 truncate">
             {user?.firstName} {user?.lastName}
           </p>
-          <p className="text-[10px] text-gray-400 font-mono">{user?.email}</p>
+          <p className="text-[10px] text-gray-400 font-mono truncate">{user?.email}</p>
         </div>
 
         {/* Sign Out Button */}
@@ -310,10 +326,10 @@ export function Navbar() {
           variant="ghost"
           size="sm"
           onClick={logout}
-          className="text-gray-400 hover:text-rose-400 text-xs"
+          className="text-gray-400 hover:text-rose-400 text-xs rounded-xl"
         >
-          <LogOut className="w-3.5 h-3.5 mr-1.5" />
-          <span>Sign Out</span>
+          <LogOut className="w-3.5 h-3.5 sm:mr-1.5" />
+          <span className="hidden sm:inline">Sign Out</span>
         </Button>
       </div>
     </header>

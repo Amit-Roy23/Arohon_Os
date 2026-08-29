@@ -128,56 +128,56 @@ export default function MyTasksPage() {
   const isDeveloper = !isTelecaller && !isSocialMedia && !isDesigner;
 
   return (
-    <div className="space-y-6">
-      {/* Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 animate-fade-in">
+      {/* Workspace Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-slate-900/40 border border-blue-500/20 p-6 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              {user?.jobRole ? ROLE_LABELS[user.jobRole] : 'Specialist Workspace'}
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+              {user?.jobRole ? `👨‍💻 ${ROLE_LABELS[user.jobRole]}` : 'Specialist Workspace'}
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-gray-100">My Workspace & Deliverables</h1>
-          <p className="text-sm text-gray-400">
-            Assigned tasks, client call logs, content schedules, and design briefs
+          <h1 className="text-2xl font-extrabold text-gray-100 tracking-tight">My Workspace & Deliverables</h1>
+          <p className="text-xs text-gray-400 mt-0.5">
+            Track your assigned deliverables, upload proof of work, log call notes, and review manager feedback.
           </p>
         </div>
 
         {/* Status Filter */}
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-gray-400" />
+        <div className="flex items-center gap-2 bg-gray-900/90 border border-gray-800 p-1.5 rounded-xl shrink-0">
+          <Filter className="w-4 h-4 text-gray-400 ml-1.5" />
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="bg-gray-900 border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500"
+            className="bg-transparent border-0 text-xs text-gray-200 font-semibold focus:outline-none pr-2 cursor-pointer"
           >
-            <option value="ALL">All Assigned Work</option>
+            <option value="ALL" className="bg-gray-900 text-gray-200">All Assigned Work</option>
             {isTelecaller ? (
               <>
-                <option value={WorkItemStatus.NOT_CALLED}>Not Called</option>
-                <option value={WorkItemStatus.CALLED}>Called</option>
-                <option value={WorkItemStatus.FOLLOW_UP_NEEDED}>Follow-up Needed</option>
-                <option value={WorkItemStatus.CLOSED}>Closed</option>
+                <option value={WorkItemStatus.NOT_CALLED} className="bg-gray-900 text-gray-200">Not Called</option>
+                <option value={WorkItemStatus.CALLED} className="bg-gray-900 text-gray-200">Called</option>
+                <option value={WorkItemStatus.FOLLOW_UP_NEEDED} className="bg-gray-900 text-gray-200">Follow-up Needed</option>
+                <option value={WorkItemStatus.CLOSED} className="bg-gray-900 text-gray-200">Closed</option>
               </>
             ) : isSocialMedia ? (
               <>
-                <option value={WorkItemStatus.DRAFT}>Drafts</option>
-                <option value={WorkItemStatus.SCHEDULED}>Scheduled</option>
-                <option value={WorkItemStatus.POSTED}>Posted</option>
+                <option value={WorkItemStatus.DRAFT} className="bg-gray-900 text-gray-200">Drafts</option>
+                <option value={WorkItemStatus.SCHEDULED} className="bg-gray-900 text-gray-200">Scheduled</option>
+                <option value={WorkItemStatus.POSTED} className="bg-gray-900 text-gray-200">Posted</option>
               </>
             ) : isDesigner ? (
               <>
-                <option value={WorkItemStatus.REQUESTED}>Requested</option>
-                <option value={WorkItemStatus.IN_PROGRESS}>In Progress</option>
-                <option value={WorkItemStatus.IN_REVIEW}>In Review</option>
-                <option value={WorkItemStatus.APPROVED}>Approved</option>
+                <option value={WorkItemStatus.REQUESTED} className="bg-gray-900 text-gray-200">Requested</option>
+                <option value={WorkItemStatus.IN_PROGRESS} className="bg-gray-900 text-gray-200">In Progress</option>
+                <option value={WorkItemStatus.IN_REVIEW} className="bg-gray-900 text-gray-200">In Review</option>
+                <option value={WorkItemStatus.APPROVED} className="bg-gray-900 text-gray-200">Approved</option>
               </>
             ) : (
               <>
-                <option value={WorkItemStatus.TODO}>To Do</option>
-                <option value={WorkItemStatus.IN_PROGRESS}>In Progress</option>
-                <option value={WorkItemStatus.IN_REVIEW}>In Review</option>
-                <option value={WorkItemStatus.COMPLETED}>Completed</option>
+                <option value={WorkItemStatus.TODO} className="bg-gray-900 text-gray-200">To Do</option>
+                <option value={WorkItemStatus.IN_PROGRESS} className="bg-gray-900 text-gray-200">In Progress</option>
+                <option value={WorkItemStatus.IN_REVIEW} className="bg-gray-900 text-gray-200">In Review</option>
+                <option value={WorkItemStatus.COMPLETED} className="bg-gray-900 text-gray-200">Completed</option>
               </>
             )}
           </select>
@@ -188,153 +188,153 @@ export default function MyTasksPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {isTelecaller && (
           <>
-            <Card className="p-4 bg-cyan-950/20 border-cyan-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+            <div className="glass-card card-glow-cyan rounded-2xl p-5 border border-cyan-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-cyan-600/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
                 <Phone className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.NOT_CALLED).length}
                 </div>
-                <div className="text-xs text-gray-400">Pending Calls in Queue</div>
+                <div className="text-xs text-gray-400 font-medium">Pending Calls in Queue</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-blue-950/20 border-blue-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400">
+            </div>
+            <div className="glass-card card-glow-blue rounded-2xl p-5 border border-blue-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
                 <CheckSquare className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.CALLED).length}
                 </div>
-                <div className="text-xs text-gray-400">Calls Completed Today</div>
+                <div className="text-xs text-gray-400 font-medium">Calls Completed Today</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-amber-950/20 border-amber-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400">
+            </div>
+            <div className="glass-card card-glow-amber rounded-2xl p-5 border border-amber-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-amber-600/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.FOLLOW_UP_NEEDED).length}
                 </div>
-                <div className="text-xs text-gray-400">Follow-ups Scheduled</div>
+                <div className="text-xs text-gray-400 font-medium">Follow-ups Scheduled</div>
               </div>
-            </Card>
+            </div>
           </>
         )}
 
         {isSocialMedia && (
           <>
-            <Card className="p-4 bg-pink-950/20 border-pink-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-pink-500/10 text-pink-400">
+            <div className="glass-card card-glow-purple rounded-2xl p-5 border border-purple-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-purple-600/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
                 <Share2 className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.SCHEDULED).length}
                 </div>
-                <div className="text-xs text-gray-400">Scheduled for Publishing</div>
+                <div className="text-xs text-gray-400 font-medium">Scheduled for Publishing</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-purple-950/20 border-purple-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400">
+            </div>
+            <div className="glass-card card-glow-amber rounded-2xl p-5 border border-amber-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-amber-600/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.DRAFT).length}
                 </div>
-                <div className="text-xs text-gray-400">Drafts Pending Copy</div>
+                <div className="text-xs text-gray-400 font-medium">Drafts Pending Copy</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-emerald-950/20 border-emerald-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+            </div>
+            <div className="glass-card card-glow-emerald rounded-2xl p-5 border border-emerald-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-emerald-600/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-emerald-400 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.POSTED).length}
                 </div>
-                <div className="text-xs text-gray-400">Live Published Posts</div>
+                <div className="text-xs text-gray-400 font-medium">Live Published Posts</div>
               </div>
-            </Card>
+            </div>
           </>
         )}
 
         {isDesigner && (
           <>
-            <Card className="p-4 bg-amber-950/20 border-amber-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400">
+            <div className="glass-card card-glow-amber rounded-2xl p-5 border border-amber-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-amber-600/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
                 <Palette className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.IN_PROGRESS).length}
                 </div>
-                <div className="text-xs text-gray-400">Active Design Briefs</div>
+                <div className="text-xs text-gray-400 font-medium">Active Design Briefs</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-blue-950/20 border-blue-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400">
+            </div>
+            <div className="glass-card card-glow-blue rounded-2xl p-5 border border-blue-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.IN_REVIEW).length}
                 </div>
-                <div className="text-xs text-gray-400">In Review with Requester</div>
+                <div className="text-xs text-gray-400 font-medium">In Review with Requester</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-emerald-950/20 border-emerald-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+            </div>
+            <div className="glass-card card-glow-emerald rounded-2xl p-5 border border-emerald-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-emerald-600/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-emerald-400 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.APPROVED).length}
                 </div>
-                <div className="text-xs text-gray-400">Approved Deliverables</div>
+                <div className="text-xs text-gray-400 font-medium">Approved Deliverables</div>
               </div>
-            </Card>
+            </div>
           </>
         )}
 
         {isDeveloper && (
           <>
-            <Card className="p-4 bg-blue-950/20 border-blue-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400">
+            <div className="glass-card card-glow-blue rounded-2xl p-5 border border-blue-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
                 <Code className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.IN_PROGRESS).length}
                 </div>
-                <div className="text-xs text-gray-400">Active Development Tasks</div>
+                <div className="text-xs text-gray-400 font-medium">Active Development Tasks</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-amber-950/20 border-amber-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400">
+            </div>
+            <div className="glass-card card-glow-amber rounded-2xl p-5 border border-amber-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-amber-600/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-gray-100 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.IN_REVIEW).length}
                 </div>
-                <div className="text-xs text-gray-400">Code Reviews Pending</div>
+                <div className="text-xs text-gray-400 font-medium">Code Reviews Pending</div>
               </div>
-            </Card>
-            <Card className="p-4 bg-emerald-950/20 border-emerald-800/30 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+            </div>
+            <div className="glass-card card-glow-emerald rounded-2xl p-5 border border-emerald-500/20 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-emerald-600/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-gray-100">
+                <div className="text-2xl font-extrabold text-emerald-400 tracking-tight">
                   {workItems.filter((i) => i.status === WorkItemStatus.COMPLETED).length}
                 </div>
-                <div className="text-xs text-gray-400">Completed & Deployed</div>
+                <div className="text-xs text-gray-400 font-medium">Completed & Deployed</div>
               </div>
-            </Card>
+            </div>
           </>
         )}
       </div>
