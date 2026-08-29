@@ -39,6 +39,14 @@ import {
   ExternalLink,
   MessageSquare,
   CheckCircle2,
+  Calendar,
+  User,
+  Folder,
+  Copy,
+  Check,
+  Briefcase,
+  Clock,
+  Send,
 } from 'lucide-react';
 import { formatDate, resolveFileUrl } from '../../../../lib/utils';
 
@@ -57,6 +65,7 @@ export default function AdminTasksPage() {
   const [editingItem, setEditingItem] = useState<IWorkItem | null>(null);
   const [selectedDetailItem, setSelectedDetailItem] = useState<IWorkItem | null>(null);
   const [newComment, setNewComment] = useState('');
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
   // Filters
   const [filterType, setFilterType] = useState<string>('ALL');
@@ -485,276 +494,436 @@ export default function AdminTasksPage() {
         </div>
       </Card>
 
-      {/* Work Item Details & Media Modal */}
+      {/* Work Item Details & Work Brief Modal */}
       {selectedDetailItem && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-gray-900 border border-gray-800 rounded-xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="flex items-start justify-between border-b border-gray-800 pb-4">
-              <div className="space-y-1">
+        <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200 overflow-y-auto">
+          <div className="relative bg-gradient-to-b from-gray-900 via-gray-900/98 to-gray-950 border border-gray-700/70 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-[0_25px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 my-auto overflow-hidden">
+            
+            {/* Top Accent Gradient Bar */}
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-500 z-30" />
+
+            {/* Pinned Modal Header - Permanently visible cross icon & metadata */}
+            <div className="sticky top-0 z-20 bg-gray-900/95 backdrop-blur-xl px-5 sm:px-6 py-4 border-b border-gray-800 flex items-center justify-between gap-4 shrink-0">
+              <div className="space-y-1.5 max-w-[85%]">
                 <div className="flex items-center gap-2 flex-wrap">
                   {getTypeBadge(selectedDetailItem.type)}
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                    selectedDetailItem.priority === 'URGENT' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' :
-                    selectedDetailItem.priority === 'HIGH' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                    selectedDetailItem.priority === 'MEDIUM' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
-                    'bg-gray-800 text-gray-400'
+                  
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
+                    selectedDetailItem.priority === 'URGENT' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/40 shadow-sm shadow-rose-500/10' :
+                    selectedDetailItem.priority === 'HIGH' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/10' :
+                    selectedDetailItem.priority === 'MEDIUM' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40' :
+                    'bg-gray-800/80 text-gray-400 border border-gray-700'
                   }`}>
-                    {selectedDetailItem.priority}
+                    {selectedDetailItem.priority === 'URGENT' && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />}
+                    {selectedDetailItem.priority === 'HIGH' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                    <span>{selectedDetailItem.priority} PRIORITY</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-800 text-gray-300">
+
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-800/90 text-gray-200 border border-gray-700/80 tracking-wide">
                     {selectedDetailItem.status}
                   </span>
                 </div>
-                <h2 className="text-lg font-bold text-gray-100">{selectedDetailItem.title}</h2>
+
+                <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight leading-snug truncate" title={selectedDetailItem.title}>
+                  {selectedDetailItem.title}
+                </h2>
               </div>
+
               <button
                 onClick={() => setSelectedDetailItem(null)}
-                className="text-gray-400 hover:text-gray-200 p-1.5 rounded-lg hover:bg-gray-800 transition-colors"
+                className="text-gray-400 hover:text-white p-2 rounded-xl bg-gray-800/90 hover:bg-gray-700 border border-gray-700 hover:border-gray-500 transition-all shrink-0 shadow-sm"
+                title="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Quick Meta Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-gray-950/70 border border-gray-800/80 text-xs">
-              <div>
-                <span className="text-gray-500 block text-[10px] uppercase font-semibold">Department</span>
-                <span className="text-gray-200 font-medium">{selectedDetailItem.department?.name || '—'}</span>
+            {/* Scrollable Content Area */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
+              {/* Quick Metadata Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-xl bg-gray-950/70 border border-gray-800/80 hover:border-gray-700/80 transition-colors flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+                    <Folder className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Department</span>
+                    <span className="text-xs text-gray-100 font-medium truncate block">
+                      {selectedDetailItem.department?.name || '—'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-gray-950/70 border border-gray-800/80 hover:border-gray-700/80 transition-colors flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0 mt-0.5">
+                    <User className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Assignee</span>
+                    <span className="text-xs text-gray-100 font-medium truncate block">
+                      {selectedDetailItem.assignee
+                        ? `${selectedDetailItem.assignee.firstName} ${selectedDetailItem.assignee.lastName}`
+                        : 'Unassigned'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-gray-950/70 border border-gray-800/80 hover:border-gray-700/80 transition-colors flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
+                    <Calendar className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Due Date</span>
+                    <span className="text-xs text-gray-100 font-medium truncate block">
+                      {selectedDetailItem.dueDate ? formatDate(selectedDetailItem.dueDate) : 'No due date'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-gray-950/70 border border-gray-800/80 hover:border-gray-700/80 transition-colors flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+                    <Briefcase className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Project</span>
+                    <span className="text-xs text-gray-100 font-medium truncate block">
+                      {selectedDetailItem.project?.title || 'Standalone'}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <span className="text-gray-500 block text-[10px] uppercase font-semibold">Assignee</span>
-                <span className="text-gray-200 font-medium">
-                  {selectedDetailItem.assignee
-                    ? `${selectedDetailItem.assignee.firstName} ${selectedDetailItem.assignee.lastName}`
-                    : 'Unassigned'}
-                </span>
-              </div>
-              <div>
-                <span className="text-gray-500 block text-[10px] uppercase font-semibold">Due Date</span>
-                <span className="text-gray-200 font-medium">
-                  {selectedDetailItem.dueDate ? formatDate(selectedDetailItem.dueDate) : 'No due date'}
-                </span>
-              </div>
-              {selectedDetailItem.project && (
-                <div>
-                  <span className="text-gray-500 block text-[10px] uppercase font-semibold">Project</span>
-                  <span className="text-gray-200 font-medium">{selectedDetailItem.project.title}</span>
-                </div>
-              )}
-              {selectedDetailItem.phone && (
-                <div>
-                  <span className="text-gray-500 block text-[10px] uppercase font-semibold">Phone Number</span>
-                  <span className="text-cyan-400 font-mono font-medium">{selectedDetailItem.phone}</span>
-                </div>
-              )}
-              {selectedDetailItem.platform && (
-                <div>
-                  <span className="text-gray-500 block text-[10px] uppercase font-semibold">Platform</span>
-                  <span className="text-pink-400 font-medium">{selectedDetailItem.platform}</span>
-                </div>
-              )}
-              {selectedDetailItem.requestedBy && (
-                <div>
-                  <span className="text-gray-500 block text-[10px] uppercase font-semibold">Requested By</span>
-                  <span className="text-amber-400 font-medium">{selectedDetailItem.requestedBy}</span>
-                </div>
-              )}
-            </div>
 
-            {/* Description / Creative Brief */}
-            <div className="space-y-1.5 p-3.5 rounded-lg bg-gray-950/80 border border-gray-800">
-              <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
-                Description & Task Brief
-              </span>
-              <p className="text-xs text-gray-200 whitespace-pre-wrap leading-relaxed">
-                {selectedDetailItem.description || 'No description provided for this work item.'}
-              </p>
-            </div>
-
-            {/* 1. Manager / Admin Task Brief Files */}
-            <div className="space-y-2.5 p-3.5 rounded-lg bg-gray-950/80 border border-gray-800">
-              <span className="text-[11px] font-semibold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Paperclip className="w-3.5 h-3.5 text-blue-400" />
-                <span>Task Brief Files ({selectedDetailItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length || 0})</span>
-              </span>
-
-              {(!selectedDetailItem.attachments || selectedDetailItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length === 0) ? (
-                <div className="text-xs text-gray-500 italic py-1">No brief files attached when task was created.</div>
-              ) : (
-                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                  {selectedDetailItem.attachments
-                    .filter((a: any) => a.uploader?.role !== 'EMPLOYEE')
-                    .map((att: any, idx: number) => {
-                      const fullUrl = resolveFileUrl(att.fileUrl);
-                      const isImg = att.mimeType?.startsWith('image/') || att.attachmentType === 'IMAGE';
-                      const isAudio = att.mimeType?.startsWith('audio/') || att.attachmentType === 'AUDIO' || att.fileName?.match(/\.(mp3|wav|ogg|m4a)$/i);
-                      const isPdfDoc = att.mimeType?.includes('pdf') || att.fileName?.match(/\.(pdf|docx?|xlsx?|txt)$/i);
-
-                      return (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-lg bg-gray-900 border border-gray-800 flex flex-col gap-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2.5 overflow-hidden">
-                              {isImg ? (
-                                <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
-                              ) : isAudio ? (
-                                <Music className="w-4 h-4 text-pink-400 shrink-0" />
-                              ) : isPdfDoc ? (
-                                <FileText className="w-4 h-4 text-blue-400 shrink-0" />
-                              ) : (
-                                <File className="w-4 h-4 text-gray-400 shrink-0" />
-                              )}
-                              <div className="truncate">
-                                <span className="text-xs text-gray-200 font-medium truncate block">
-                                  {att.fileName}
-                                </span>
-                                <span className="text-[10px] text-gray-500">
-                                  {att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'Brief file'}
-                                  {att.uploader && ` • Uploaded by ${att.uploader.firstName} (${att.uploader.role})`}
-                                </span>
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 text-xs font-semibold transition-colors shrink-0"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Download</span>
-                            </button>
-                          </div>
-
-                          {isAudio && (
-                            <div className="pt-1">
-                              <audio controls className="w-full h-8" src={fullUrl} />
-                            </div>
-                          )}
-
-                          {isImg && (
-                            <div className="mt-1 max-h-48 rounded overflow-hidden border border-gray-800 bg-black/40 flex items-center justify-center">
-                              <img
-                                src={fullUrl}
-                                alt={att.fileName}
-                                className="max-h-48 object-contain"
-                              />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
-
-            {/* 2. Employee Submitted Deliverables */}
-            <div className="space-y-2.5 p-3.5 rounded-lg bg-emerald-950/20 border border-emerald-800/30">
-              <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Employee Submitted Deliverables & Proof ({selectedDetailItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length || 0})</span>
-              </span>
-
-              {(!selectedDetailItem.attachments || selectedDetailItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length === 0) ? (
-                <div className="text-xs text-gray-500 italic py-1">No deliverables submitted by the employee yet.</div>
-              ) : (
-                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                  {selectedDetailItem.attachments
-                    .filter((a: any) => a.uploader?.role === 'EMPLOYEE')
-                    .map((att: any, idx: number) => {
-                      const fullUrl = resolveFileUrl(att.fileUrl);
-                      const isImg = att.mimeType?.startsWith('image/') || att.attachmentType === 'IMAGE';
-                      const isAudio = att.mimeType?.startsWith('audio/') || att.attachmentType === 'AUDIO' || att.fileName?.match(/\.(mp3|wav|ogg|m4a)$/i);
-                      const isPdfDoc = att.mimeType?.includes('pdf') || att.fileName?.match(/\.(pdf|docx?|xlsx?|txt)$/i);
-
-                      return (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-lg bg-gray-900/90 border border-emerald-900/40 flex flex-col gap-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2.5 overflow-hidden">
-                              {isImg ? (
-                                <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
-                              ) : isAudio ? (
-                                <Music className="w-4 h-4 text-pink-400 shrink-0" />
-                              ) : isPdfDoc ? (
-                                <FileText className="w-4 h-4 text-blue-400 shrink-0" />
-                              ) : (
-                                <File className="w-4 h-4 text-gray-400 shrink-0" />
-                              )}
-                              <div className="truncate">
-                                <span className="text-xs text-gray-200 font-medium truncate block">
-                                  {att.fileName}
-                                </span>
-                                <span className="text-[10px] text-emerald-400/80">
-                                  {att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'Deliverable'}
-                                  {att.uploader && ` • Submitted by ${att.uploader.firstName} ${att.uploader.lastName}`}
-                                </span>
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 text-xs font-semibold transition-colors shrink-0"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Download</span>
-                            </button>
-                          </div>
-
-                          {isAudio && (
-                            <div className="pt-1">
-                              <audio controls className="w-full h-8" src={fullUrl} />
-                            </div>
-                          )}
-
-                          {isImg && (
-                            <div className="mt-1 max-h-48 rounded overflow-hidden border border-gray-800 bg-black/40 flex items-center justify-center">
-                              <img
-                                src={fullUrl}
-                                alt={att.fileName}
-                                className="max-h-48 object-contain"
-                              />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
-
-            {/* Live Notes & Comments Feed */}
-            <div className="space-y-3 p-3.5 rounded-lg bg-gray-950/80 border border-gray-800">
-              <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-pink-400" />
-                <span>Notes & Feedback Thread ({detailComments.length})</span>
-              </span>
-
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {detailComments.length === 0 ? (
-                  <div className="text-xs text-gray-500 italic py-2">No comments or activity yet.</div>
-                ) : (
-                  detailComments.map((comment) => (
-                    <div key={comment.id} className="p-2.5 rounded-lg bg-gray-900 border border-gray-800/80 text-xs space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-gray-200">
-                          {comment.author?.firstName} {comment.author?.lastName}
-                          <span className="text-gray-500 ml-1.5 font-normal">({comment.author?.role})</span>
-                        </span>
-                        <span className="text-gray-500">{formatDate(comment.createdAt)}</span>
-                      </div>
-                      <p className="text-gray-300 whitespace-pre-wrap">{comment.content}</p>
+              {/* Specialized Domain Metadata Pills */}
+              {(selectedDetailItem.phone || selectedDetailItem.platform || selectedDetailItem.requestedBy) && (
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-gray-950/50 border border-gray-800/60 text-xs">
+                  {selectedDetailItem.phone && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-950/40 border border-cyan-800/50 text-cyan-300 font-mono">
+                      <Phone className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Client Contact: <strong>{selectedDetailItem.phone}</strong></span>
                     </div>
-                  ))
+                  )}
+                  {selectedDetailItem.platform && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-pink-950/40 border border-pink-800/50 text-pink-300 font-medium">
+                      <Share2 className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Target Channel: <strong>{selectedDetailItem.platform}</strong></span>
+                    </div>
+                  )}
+                  {selectedDetailItem.requestedBy && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-950/40 border border-amber-800/50 text-amber-300 font-medium">
+                      <User className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Requested By: <strong>{selectedDetailItem.requestedBy}</strong></span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Description & Creative Brief Card */}
+              <div className="rounded-xl bg-gradient-to-b from-gray-950 to-gray-950/80 border border-gray-800/90 overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between px-4 py-2.5 bg-gray-900/60 border-b border-gray-800/80">
+                  <span className="text-xs font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-md bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+                      <FileText className="w-3 h-3" />
+                    </span>
+                    Task Instructions & Creative Brief
+                  </span>
+                  {selectedDetailItem.description && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(selectedDetailItem.description || '');
+                        setCopiedBrief(true);
+                        setTimeout(() => setCopiedBrief(false), 2000);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800/70 hover:bg-gray-800 text-gray-300 hover:text-white text-[11px] font-medium border border-gray-700/60 transition-colors"
+                    >
+                      {copiedBrief ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          <span className="text-emerald-400 font-semibold">Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3 text-gray-400" />
+                          <span>Copy Brief</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                <div className="p-4 sm:p-5">
+                  <p className="text-xs sm:text-sm text-gray-200 whitespace-pre-wrap leading-relaxed select-text font-normal">
+                    {selectedDetailItem.description || 'No description provided for this work item.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* 1. Manager / Admin Task Brief Files */}
+              <div className="rounded-xl bg-gradient-to-b from-blue-950/10 to-gray-950/60 border border-blue-900/30 overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-2.5 bg-blue-950/30 border-b border-blue-900/30">
+                  <span className="text-xs font-bold text-blue-300 uppercase tracking-wider flex items-center gap-2">
+                    <Paperclip className="w-3.5 h-3.5 text-blue-400" />
+                    <span>Task Brief Attachments & Reference Assets</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    {selectedDetailItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length || 0} Files
+                  </span>
+                </div>
+
+                <div className="p-4">
+                  {(!selectedDetailItem.attachments || selectedDetailItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length === 0) ? (
+                    <div className="p-4 rounded-lg bg-gray-900/40 border border-dashed border-gray-800 text-center text-xs text-gray-500">
+                      No brief reference files were attached when this task was created.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
+                      {selectedDetailItem.attachments
+                        .filter((a: any) => a.uploader?.role !== 'EMPLOYEE')
+                        .map((att: any, idx: number) => {
+                          const fullUrl = resolveFileUrl(att.fileUrl);
+                          const isImg = att.mimeType?.startsWith('image/') || att.attachmentType === 'IMAGE';
+                          const isAudio = att.mimeType?.startsWith('audio/') || att.attachmentType === 'AUDIO' || att.fileName?.match(/\.(mp3|wav|ogg|m4a)$/i);
+                          const isPdfDoc = att.mimeType?.includes('pdf') || att.fileName?.match(/\.(pdf|docx?|xlsx?|txt)$/i);
+
+                          return (
+                            <div
+                              key={idx}
+                              className="p-3.5 rounded-xl bg-gray-900/90 border border-gray-800/90 hover:border-blue-500/40 hover:shadow-md hover:shadow-blue-500/5 transition-all flex flex-col justify-between gap-3"
+                            >
+                              <div className="flex items-start justify-between gap-2.5">
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                    isImg ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' :
+                                    isAudio ? 'bg-pink-500/10 border border-pink-500/20 text-pink-400' :
+                                    isPdfDoc ? 'bg-blue-500/10 border border-blue-500/20 text-blue-400' :
+                                    'bg-gray-800 border border-gray-700 text-gray-400'
+                                }`}>
+                                  {isImg ? <ImageIcon className="w-4 h-4" /> :
+                                   isAudio ? <Music className="w-4 h-4" /> :
+                                   isPdfDoc ? <FileText className="w-4 h-4" /> :
+                                   <File className="w-4 h-4" />}
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="text-xs text-gray-100 font-semibold truncate block" title={att.fileName}>
+                                    {att.fileName}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mt-0.5">
+                                    <span>{att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'Asset'}</span>
+                                    {att.uploader && (
+                                      <>
+                                        <span>•</span>
+                                        <span className="truncate">{att.uploader.firstName} ({att.uploader.role})</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 text-xs font-semibold transition-colors shrink-0"
+                                title="Download File"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>Get</span>
+                              </button>
+                            </div>
+
+                            {/* Media Preview Player */}
+                            {isAudio && (
+                              <div className="pt-1 rounded-lg bg-gray-950 p-2 border border-gray-800">
+                                <audio controls className="w-full h-8" src={fullUrl} />
+                              </div>
+                            )}
+
+                            {isImg && (
+                              <div className="rounded-lg overflow-hidden border border-gray-800 bg-black/50 max-h-40 flex items-center justify-center group relative">
+                                <img
+                                  src={fullUrl}
+                                  alt={att.fileName}
+                                  className="max-h-40 w-full object-contain group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <a
+                                  href={fullUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="absolute bottom-2 right-2 p-1.5 rounded-md bg-black/70 text-white hover:bg-black/90 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  title="Open in new tab"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Employee Submitted Deliverables & Proof */}
+            <div className="rounded-xl bg-gradient-to-b from-emerald-950/15 to-gray-950/60 border border-emerald-900/40 overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-emerald-950/30 border-b border-emerald-900/30">
+                <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Employee Submitted Deliverables & Work Proof</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  {selectedDetailItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length || 0} Submissions
+                </span>
+              </div>
+
+              <div className="p-4">
+                {(!selectedDetailItem.attachments || selectedDetailItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length === 0) ? (
+                  <div className="p-4 rounded-lg bg-gray-900/40 border border-dashed border-gray-800 text-center text-xs text-gray-500">
+                    Awaiting deliverables or proof submission from the assigned employee.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
+                    {selectedDetailItem.attachments
+                      .filter((a: any) => a.uploader?.role === 'EMPLOYEE')
+                      .map((att: any, idx: number) => {
+                        const fullUrl = resolveFileUrl(att.fileUrl);
+                        const isImg = att.mimeType?.startsWith('image/') || att.attachmentType === 'IMAGE';
+                        const isAudio = att.mimeType?.startsWith('audio/') || att.attachmentType === 'AUDIO' || att.fileName?.match(/\.(mp3|wav|ogg|m4a)$/i);
+                        const isPdfDoc = att.mimeType?.includes('pdf') || att.fileName?.match(/\.(pdf|docx?|xlsx?|txt)$/i);
+
+                        return (
+                          <div
+                            key={idx}
+                            className="p-3.5 rounded-xl bg-gray-900/90 border border-emerald-900/40 hover:border-emerald-500/50 hover:shadow-md hover:shadow-emerald-500/5 transition-all flex flex-col justify-between gap-3"
+                          >
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                  isImg ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-400' :
+                                  isAudio ? 'bg-pink-500/20 border border-pink-500/30 text-pink-400' :
+                                  isPdfDoc ? 'bg-blue-500/20 border border-blue-500/30 text-blue-400' :
+                                  'bg-emerald-900/40 border border-emerald-800 text-emerald-300'
+                                }`}>
+                                  {isImg ? <ImageIcon className="w-4 h-4" /> :
+                                   isAudio ? <Music className="w-4 h-4" /> :
+                                   isPdfDoc ? <FileText className="w-4 h-4" /> :
+                                   <File className="w-4 h-4" />}
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="text-xs text-gray-100 font-semibold truncate block" title={att.fileName}>
+                                    {att.fileName}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 text-[10px] text-emerald-400/80 mt-0.5">
+                                    <span>{att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'Deliverable'}</span>
+                                    {att.uploader && (
+                                      <>
+                                        <span>•</span>
+                                        <span className="truncate">{att.uploader.firstName} {att.uploader.lastName}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 border border-emerald-500/30 text-xs font-semibold transition-colors shrink-0"
+                                title="Download Deliverable"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>Get</span>
+                              </button>
+                            </div>
+
+                            {/* Media Preview */}
+                            {isAudio && (
+                              <div className="pt-1 rounded-lg bg-gray-950 p-2 border border-gray-800">
+                                <audio controls className="w-full h-8" src={fullUrl} />
+                              </div>
+                            )}
+
+                            {isImg && (
+                              <div className="rounded-lg overflow-hidden border border-gray-800 bg-black/50 max-h-40 flex items-center justify-center group relative">
+                                <img
+                                  src={fullUrl}
+                                  alt={att.fileName}
+                                  className="max-h-40 w-full object-contain group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <a
+                                  href={fullUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="absolute bottom-2 right-2 p-1.5 rounded-md bg-black/70 text-white hover:bg-black/90 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  title="Open in new tab"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Live Notes & Feedback Thread */}
+            <div className="rounded-xl bg-gray-950/70 border border-gray-800/90 overflow-hidden space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
+                  <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Discussion & Progress Updates</span>
+                </span>
+                <span className="text-[11px] text-gray-500 font-medium">
+                  {detailComments.length} messages
+                </span>
+              </div>
+
+              <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+                {detailComments.length === 0 ? (
+                  <div className="p-3.5 rounded-lg bg-gray-900/30 border border-dashed border-gray-800 text-center text-xs text-gray-500">
+                    No notes or activity recorded yet. Post feedback below.
+                  </div>
+                ) : (
+                  detailComments.map((comment) => {
+                    const isSuperAdmin = comment.author?.role === 'SUPER_ADMIN';
+                    const isManager = comment.author?.role === 'MANAGER';
+
+                    return (
+                      <div
+                        key={comment.id}
+                        className="p-3 rounded-xl bg-gray-900/90 border border-gray-800/80 text-xs space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                              isSuperAdmin ? 'bg-blue-600 text-white' :
+                              isManager ? 'bg-amber-600 text-white' :
+                              'bg-emerald-600 text-white'
+                            }`}>
+                              {comment.author?.firstName?.[0] || 'U'}
+                            </div>
+                            <span className="font-semibold text-gray-200">
+                              {comment.author?.firstName} {comment.author?.lastName}
+                            </span>
+                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase ${
+                              isSuperAdmin ? 'bg-blue-500/20 text-blue-300' :
+                              isManager ? 'bg-amber-500/20 text-amber-300' :
+                              'bg-emerald-500/20 text-emerald-300'
+                            }`}>
+                              {comment.author?.role}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-gray-500">{formatDate(comment.createdAt)}</span>
+                        </div>
+                        <p className="text-gray-300 whitespace-pre-wrap pl-7">{comment.content}</p>
+                      </div>
+                    );
+                  })
                 )}
               </div>
 
-              {/* Add Comment Form */}
+              {/* Add Comment Input Bar */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -765,24 +934,36 @@ export default function AdminTasksPage() {
               >
                 <input
                   type="text"
-                  placeholder="Post an admin note or feedback..."
+                  placeholder="Type an admin note, review directive, or feedback..."
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
-                  className="flex-1 bg-gray-900 border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                  className="flex-1 bg-gray-900 border border-gray-800 rounded-xl px-3.5 py-2 text-xs text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all"
                 />
-                <Button type="submit" size="sm" disabled={!newComment.trim() || addCommentMutation.isPending}>
-                  Post Note
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!newComment.trim() || addCommentMutation.isPending}
+                  className="gap-1.5 rounded-xl font-semibold shadow-sm"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send</span>
                 </Button>
               </form>
             </div>
+          </div>
 
-            <div className="flex justify-end pt-2 border-t border-gray-800">
-              <Button variant="outline" onClick={() => setSelectedDetailItem(null)}>
-                Close Details
-              </Button>
-            </div>
+          {/* Pinned Modal Footer */}
+          <div className="sticky bottom-0 z-20 bg-gray-900/95 backdrop-blur-xl px-6 py-3 border-t border-gray-800 flex justify-end shrink-0">
+            <Button
+              variant="outline"
+              onClick={() => setSelectedDetailItem(null)}
+              className="rounded-xl px-5 border-gray-700 hover:bg-gray-800"
+            >
+              Close Work Brief
+            </Button>
           </div>
         </div>
+      </div>
       )}
 
       {/* Admin Create / Edit Modal */}
