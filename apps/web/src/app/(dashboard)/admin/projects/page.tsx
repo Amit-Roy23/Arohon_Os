@@ -30,16 +30,22 @@ export default function AdminProjectsPage() {
   const { data: projects = [], isLoading } = useQuery<IProject[]>({
     queryKey: ['projects'],
     queryFn: () => apiClient<IProject[]>('/projects'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: clients = [] } = useQuery<IClient[]>({
     queryKey: ['clients'],
     queryFn: () => apiClient<IClient[]>('/clients'),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: departments = [] } = useQuery<IDepartment[]>({
     queryKey: ['departments'],
     queryFn: () => apiClient<IDepartment[]>('/departments'),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   // Mutations
@@ -47,6 +53,8 @@ export default function AdminProjectsPage() {
     mutationFn: (data: any) => apiClient<IProject>('/projects', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['work-items'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to create project'),
@@ -57,6 +65,8 @@ export default function AdminProjectsPage() {
       apiClient<IProject>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['work-items'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to update project'),
@@ -64,7 +74,11 @@ export default function AdminProjectsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient(`/projects/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['work-items'] });
+    },
   });
 
   const openCreateModal = () => {

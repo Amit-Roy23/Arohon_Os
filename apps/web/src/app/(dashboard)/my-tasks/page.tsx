@@ -91,6 +91,8 @@ export default function MyTasksPage() {
       const url = filterStatus !== 'ALL' ? `/work-items?status=${filterStatus}` : '/work-items';
       return apiClient<IWorkItem[]>(url);
     },
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   // Real-time live query for selected item (auto-polls every 3s so files/status sync instantly)
@@ -120,6 +122,8 @@ export default function MyTasksPage() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
       if (selectedItem?.id) {
         queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedItem.id] });
       }
@@ -135,6 +139,7 @@ export default function MyTasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items', selectedItem?.id, 'comments'] });
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       if (selectedItem?.id) {
         queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedItem.id] });
       }
@@ -179,6 +184,7 @@ export default function MyTasksPage() {
     setIsUploadingDeliverable(false);
     queryClient.invalidateQueries({ queryKey: ['work-items'] });
     queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedItem.id] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     e.target.value = '';
   };
 

@@ -49,11 +49,15 @@ export default function AdminTeamAndDeptsPage() {
   const { data: departments = [], isLoading: isDeptsLoading } = useQuery<any[]>({
     queryKey: ['departments'],
     queryFn: () => apiClient<any[]>('/departments'),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: users = [], isLoading: isUsersLoading } = useQuery<IUser[]>({
     queryKey: ['users'],
     queryFn: () => apiClient<IUser[]>('/users'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   // Department Mutations
@@ -61,6 +65,7 @@ export default function AdminTeamAndDeptsPage() {
     mutationFn: (data: any) => apiClient('/departments', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       closeDeptModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to create department'),
@@ -71,6 +76,7 @@ export default function AdminTeamAndDeptsPage() {
       apiClient(`/departments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       closeDeptModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to update department'),
@@ -78,7 +84,10 @@ export default function AdminTeamAndDeptsPage() {
 
   const deleteDeptMutation = useMutation({
     mutationFn: (id: string) => apiClient(`/departments/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['departments'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const assignManagerMutation = useMutation({
@@ -87,6 +96,7 @@ export default function AdminTeamAndDeptsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['departments'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setIsAssignManagerOpen(false);
     },
     onError: (err: any) => setError(err.message || 'Failed to assign manager'),
@@ -97,6 +107,8 @@ export default function AdminTeamAndDeptsPage() {
     mutationFn: (data: any) => apiClient<IUser>('/users', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['roster'] });
       closeUserModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to create user'),
@@ -107,6 +119,7 @@ export default function AdminTeamAndDeptsPage() {
       apiClient<IUser>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       closeUserModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to update user'),
@@ -114,7 +127,11 @@ export default function AdminTeamAndDeptsPage() {
 
   const deleteUserMutation = useMutation({
     mutationFn: (id: string) => apiClient(`/users/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['roster'] });
+    },
   });
 
   // Department Modal Helpers

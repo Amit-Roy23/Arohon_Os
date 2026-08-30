@@ -17,6 +17,8 @@ export default function ProjectsPage() {
   const { data: projects = [], isLoading } = useQuery<IProject[]>({
     queryKey: ['projects'],
     queryFn: () => apiClient<IProject[]>('/projects'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   return (

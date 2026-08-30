@@ -21,6 +21,8 @@ export default function TasksPage() {
       const endpoint = selectedStatus !== 'ALL' ? `/tasks?status=${selectedStatus}` : '/tasks';
       return apiClient<ITask[]>(endpoint);
     },
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   return (

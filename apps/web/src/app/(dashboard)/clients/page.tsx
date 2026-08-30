@@ -13,6 +13,8 @@ export default function ClientsPage() {
   const { data: clients = [], isLoading } = useQuery<any[]>({
     queryKey: ['clients'],
     queryFn: () => apiClient<any[]>('/clients'),
+    refetchInterval: 20000,
+    refetchOnWindowFocus: true,
   });
 
   return (

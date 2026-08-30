@@ -30,6 +30,8 @@ export default function AdminOverviewPage() {
   const { data: stats, isLoading } = useQuery<IBossDashboardStats>({
     queryKey: ['dashboard', 'boss'],
     queryFn: () => apiClient<IBossDashboardStats>('/dashboard/boss/overview'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   if (isLoading) {

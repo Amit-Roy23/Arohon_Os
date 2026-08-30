@@ -33,6 +33,8 @@ export default function TeamPage() {
   const { data: users = [], isLoading } = useQuery<IUser[]>({
     queryKey: ['users'],
     queryFn: () => apiClient<IUser[]>('/users'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const departmentTabs = [

@@ -30,12 +30,16 @@ export default function DepartmentPage() {
   const { data: department, isLoading } = useQuery<any>({
     queryKey: ['department', code],
     queryFn: () => apiClient<any>(`/departments/code/${code}`),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: workItems = [] } = useQuery<IWorkItem[]>({
     queryKey: ['work-items', 'department', department?.id],
     queryFn: () => apiClient<IWorkItem[]>(`/work-items?departmentId=${department?.id}`),
     enabled: !!department?.id,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const icons: Record<DepartmentCode, any> = {

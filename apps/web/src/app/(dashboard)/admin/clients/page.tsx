@@ -27,6 +27,8 @@ export default function AdminClientsPage() {
   const { data: clients = [], isLoading } = useQuery<any[]>({
     queryKey: ['clients'],
     queryFn: () => apiClient<any[]>('/clients'),
+    refetchInterval: 20000,
+    refetchOnWindowFocus: true,
   });
 
   // Mutations
@@ -34,6 +36,7 @@ export default function AdminClientsPage() {
     mutationFn: (data: any) => apiClient<IClient>('/clients', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['clients'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to create client'),
@@ -44,6 +47,7 @@ export default function AdminClientsPage() {
       apiClient<IClient>(`/clients/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['clients'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to update client'),
@@ -51,7 +55,10 @@ export default function AdminClientsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient(`/clients/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['clients'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['clients'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
   });
 
   const openCreateModal = () => {

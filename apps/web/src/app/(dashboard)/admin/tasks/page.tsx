@@ -137,6 +137,8 @@ export default function AdminTasksPage() {
       if (filterStatus !== 'ALL') url += `status=${filterStatus}&`;
       return apiClient<IWorkItem[]>(url);
     },
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: projects = [] } = useQuery<IProject[]>({
@@ -203,6 +205,7 @@ export default function AdminTasksPage() {
     setIsUploadingMoreFiles(false);
     queryClient.invalidateQueries({ queryKey: ['work-items'] });
     queryClient.invalidateQueries({ queryKey: ['work-item-detail', activeDetailItem.id] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     e.target.value = '';
   };
 
@@ -211,6 +214,7 @@ export default function AdminTasksPage() {
       apiClient(`/work-items/attachments/${attachmentId}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       if (selectedDetailItem?.id) {
         queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedDetailItem.id] });
       }
@@ -226,6 +230,7 @@ export default function AdminTasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items', selectedDetailItem?.id, 'comments'] });
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       if (selectedDetailItem?.id) {
         queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedDetailItem.id] });
       }
@@ -262,6 +267,8 @@ export default function AdminTasksPage() {
     mutationFn: (data: any) => apiClient<IWorkItem>('/work-items', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to create work item'),
@@ -272,6 +279,9 @@ export default function AdminTasksPage() {
       apiClient<IWorkItem>(`/work-items/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['work-item-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to update work item'),
@@ -279,7 +289,11 @@ export default function AdminTasksPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient(`/work-items/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['work-items'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
   });
 
   const openCreateModal = () => {
@@ -1021,6 +1035,8 @@ export default function AdminTasksPage() {
                           });
                           queryClient.invalidateQueries({ queryKey: ['work-items'] });
                           queryClient.invalidateQueries({ queryKey: ['work-item-detail', activeDetailItem.id] });
+                          queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+                          queryClient.invalidateQueries({ queryKey: ['tasks'] });
                         } catch (err: any) {
                           console.error(err);
                         }

@@ -30,12 +30,16 @@ export default function AdminRosterPage() {
   const { data: pendingUsers = [], isLoading: isPendingLoading } = useQuery<IPendingApprovalUser[]>({
     queryKey: ['approvals', 'pending'],
     queryFn: () => apiClient<IPendingApprovalUser[]>('/approvals/pending'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   // Query All Roster Entries
   const { data: roster = [], isLoading: isRosterLoading } = useQuery<any[]>({
     queryKey: ['roster'],
     queryFn: () => apiClient<any[]>('/roster'),
+    refetchInterval: 20000,
+    refetchOnWindowFocus: true,
   });
 
   // Mutations
@@ -71,6 +75,7 @@ export default function AdminRosterPage() {
     mutationFn: (data: any) => apiClient('/roster', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['roster'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to add expected employee'),
@@ -81,6 +86,7 @@ export default function AdminRosterPage() {
       apiClient(`/roster/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['roster'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       closeModal();
     },
     onError: (err: any) => setError(err.message || 'Failed to update roster entry'),
@@ -88,7 +94,10 @@ export default function AdminRosterPage() {
 
   const deleteRosterMutation = useMutation({
     mutationFn: (id: string) => apiClient(`/roster/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['roster'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['roster'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const openCreateModal = () => {

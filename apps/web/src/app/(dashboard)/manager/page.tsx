@@ -30,16 +30,22 @@ export default function ManagerOverviewPage() {
   const { data: stats, isLoading: isStatsLoading } = useQuery<IManagerDepartmentStats>({
     queryKey: ['dashboard', 'manager'],
     queryFn: () => apiClient<IManagerDepartmentStats>('/dashboard/manager/overview'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: users = [] } = useQuery<IUser[]>({
     queryKey: ['users', 'all-members'],
     queryFn: () => apiClient<IUser[]>('/users'),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: workItems = [] } = useQuery<any[]>({
     queryKey: ['work-items', 'manager-all'],
     queryFn: () => apiClient<any[]>('/work-items'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const getGreeting = () => {

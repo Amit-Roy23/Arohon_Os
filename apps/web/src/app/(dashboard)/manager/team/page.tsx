@@ -20,11 +20,15 @@ export default function ManagerTeamPage() {
   const { data: users = [], isLoading: isUsersLoading } = useQuery<IUser[]>({
     queryKey: ['users', 'all-members'],
     queryFn: () => apiClient<IUser[]>('/users'),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: workItems = [], isLoading: isItemsLoading } = useQuery<any[]>({
     queryKey: ['work-items', 'manager-all'],
     queryFn: () => apiClient<any[]>('/work-items'),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const isLoading = isUsersLoading || isItemsLoading;
