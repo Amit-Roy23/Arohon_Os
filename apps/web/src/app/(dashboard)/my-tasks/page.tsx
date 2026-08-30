@@ -93,11 +93,22 @@ export default function MyTasksPage() {
     },
   });
 
-  // Comments for selected item
+  // Real-time live query for selected item (auto-polls every 3s so files/status sync instantly)
+  const { data: liveWorkItem } = useQuery<IWorkItem>({
+    queryKey: ['work-item-detail', selectedItem?.id],
+    queryFn: () => apiClient<IWorkItem>(`/work-items/${selectedItem?.id}`),
+    enabled: !!selectedItem?.id,
+    refetchInterval: 3000,
+  });
+
+  const activeItem = liveWorkItem || selectedItem;
+
+  // Real-time live comments for selected item (auto-polls every 3s so new messages appear without reload)
   const { data: comments = [], isLoading: isCommentsLoading } = useQuery<IWorkItemComment[]>({
     queryKey: ['work-items', selectedItem?.id, 'comments'],
     queryFn: () => apiClient<IWorkItemComment[]>(`/work-items/${selectedItem?.id}/comments`),
     enabled: !!selectedItem?.id,
+    refetchInterval: 3000,
   });
 
   // Mutations
@@ -109,6 +120,9 @@ export default function MyTasksPage() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      if (selectedItem?.id) {
+        queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedItem.id] });
+      }
     },
   });
 
@@ -121,6 +135,9 @@ export default function MyTasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items', selectedItem?.id, 'comments'] });
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      if (selectedItem?.id) {
+        queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedItem.id] });
+      }
       setNewComment('');
       setCommentError(null);
     },
@@ -141,7 +158,18 @@ export default function MyTasksPage() {
 
         await apiClient(`/work-items/${selectedItem.id}/attachments`, {
           method: 'POST',
-          body: JSON.stringify(uploadedFile),
+          body: JSON.stringify({
+            fileName: uploadedFile.fileName || files[i].name,
+            fileSize: uploadedFile.fileSize || files[i].size,
+            mimeType: uploadedFile.mimeType || files[i].type,
+            fileUrl: uploadedFile.fileUrl,
+            storageKey: uploadedFile.storageKey || uploadedFile.fileName,
+            attachmentType: files[i].type.startsWith('image/')
+              ? 'IMAGE'
+              : files[i].type.startsWith('audio/')
+              ? 'AUDIO'
+              : 'DOCUMENT',
+          }),
         });
       } catch (err: any) {
         setCommentError(err.message || 'Failed to upload deliverable file');
@@ -150,6 +178,7 @@ export default function MyTasksPage() {
 
     setIsUploadingDeliverable(false);
     queryClient.invalidateQueries({ queryKey: ['work-items'] });
+    queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedItem.id] });
     e.target.value = '';
   };
 
@@ -709,7 +738,7 @@ export default function MyTasksPage() {
       </Card>
 
       {/* Work Item Details & Work Brief (Full-Screen Studio Workspace) */}
-      {mounted && selectedItem && createPortal(
+      {mounted && activeItem && createPortal(
         <div 
           className="fixed inset-0 z-[99999] w-screen h-screen min-h-screen bg-gradient-to-b from-gray-900 via-gray-900/98 to-gray-950 flex flex-col overflow-hidden animate-in fade-in duration-150"
           role="dialog"
@@ -723,27 +752,27 @@ export default function MyTasksPage() {
             <div className="space-y-1.5 max-w-[85%]">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="text-[10px] font-extrabold text-blue-400 tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20">
-                  {selectedItem.type}
+                  {activeItem.type}
                 </span>
 
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
-                  selectedItem.priority === 'URGENT' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/40 shadow-sm shadow-rose-500/10' :
-                  selectedItem.priority === 'HIGH' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/10' :
-                  selectedItem.priority === 'MEDIUM' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40' :
+                  activeItem.priority === 'URGENT' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/40 shadow-sm shadow-rose-500/10' :
+                  activeItem.priority === 'HIGH' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/10' :
+                  activeItem.priority === 'MEDIUM' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40' :
                   'bg-gray-800/80 text-gray-400 border border-gray-700'
                 }`}>
-                  {selectedItem.priority === 'URGENT' && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />}
-                  {selectedItem.priority === 'HIGH' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                  <span>{selectedItem.priority} PRIORITY</span>
+                  {activeItem.priority === 'URGENT' && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />}
+                  {activeItem.priority === 'HIGH' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                  <span>{activeItem.priority} PRIORITY</span>
                 </span>
 
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-800/90 text-gray-200 border border-gray-700/80 tracking-wide">
-                  {selectedItem.status}
+                  {activeItem.status}
                 </span>
               </div>
 
-              <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight leading-snug break-words" title={selectedItem.title}>
-                {selectedItem.title}
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight leading-snug break-words" title={activeItem.title}>
+                {activeItem.title}
               </h2>
             </div>
 
@@ -768,7 +797,7 @@ export default function MyTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Department</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedItem.department?.name || 'Assigned Division'}
+                    {activeItem.department?.name || 'Assigned Division'}
                   </span>
                 </div>
               </div>
@@ -780,7 +809,7 @@ export default function MyTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Project</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedItem.project?.title || 'Standalone Work'}
+                    {activeItem.project?.title || 'Standalone Work'}
                   </span>
                 </div>
               </div>
@@ -792,7 +821,7 @@ export default function MyTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Due Date</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedItem.dueDate ? formatDate(selectedItem.dueDate) : 'No due date'}
+                    {activeItem.dueDate ? formatDate(activeItem.dueDate) : 'No due date'}
                   </span>
                 </div>
               </div>
@@ -824,11 +853,11 @@ export default function MyTasksPage() {
                       </span>
                       Task Instructions & Creative Brief
                     </span>
-                    {selectedItem.description && (
+                    {activeItem.description && (
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(selectedItem.description || '');
+                          navigator.clipboard.writeText(activeItem.description || '');
                           setCopiedBrief(true);
                           setTimeout(() => setCopiedBrief(false), 2000);
                         }}
@@ -850,7 +879,7 @@ export default function MyTasksPage() {
                   </div>
                   <div className="p-6 sm:p-7">
                     <p className="text-sm sm:text-base text-gray-100 whitespace-pre-wrap leading-7 select-text font-normal break-words">
-                      {selectedItem.description || 'No description provided for this work item.'}
+                      {activeItem.description || 'No description provided for this work item.'}
                     </p>
                   </div>
                 </div>
@@ -863,18 +892,18 @@ export default function MyTasksPage() {
                       <span>Task Brief Attachments & Reference Assets</span>
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                      {selectedItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id).length || 0} Files
+                      {activeItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id).length || 0} Files
                     </span>
                   </div>
 
                   <div className="p-5 sm:p-6">
-                    {(!selectedItem.attachments || selectedItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id).length === 0) ? (
+                    {(!activeItem.attachments || activeItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id).length === 0) ? (
                       <div className="p-6 rounded-xl bg-gray-900/40 border border-dashed border-gray-800 text-center text-xs text-gray-400">
                         No reference files attached by manager/admin.
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {selectedItem.attachments
+                        {activeItem.attachments
                           .filter((a: any) => a.uploader?.role !== 'EMPLOYEE' && a.uploaderId !== user?.id)
                           .map((att: any, idx: number) => {
                             const fullUrl = resolveFileUrl(att.fileUrl);
@@ -964,18 +993,18 @@ export default function MyTasksPage() {
                       <span>My Submitted Work Deliverables</span>
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      {selectedItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id).length || 0} Submissions
+                      {activeItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id).length || 0} Submissions
                     </span>
                   </div>
 
                   <div className="p-5 sm:p-6">
-                    {(!selectedItem.attachments || selectedItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id).length === 0) ? (
+                    {(!activeItem.attachments || activeItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id).length === 0) ? (
                       <div className="p-6 rounded-xl bg-gray-900/40 border border-dashed border-gray-800 text-center text-xs text-gray-400">
                         No deliverables uploaded yet. Upload your completed work on the right.
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {selectedItem.attachments
+                        {activeItem.attachments
                           .filter((a: any) => a.uploader?.role === 'EMPLOYEE' || a.uploaderId === user?.id)
                           .map((att: any, idx: number) => {
                             const fullUrl = resolveFileUrl(att.fileUrl);
@@ -1068,21 +1097,21 @@ export default function MyTasksPage() {
                       <span>Update Task Status</span>
                     </span>
                     <span className="text-xs font-semibold text-emerald-400 font-mono">
-                      Current: {selectedItem.status}
+                      Current: {activeItem.status}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <select
-                      value={selectedItem.status}
+                      value={activeItem.status}
                       onChange={(e) => {
                         const newSt = e.target.value as WorkItemStatus;
-                        updateStatusMutation.mutate({ id: selectedItem.id, status: newSt });
-                        setSelectedItem({ ...selectedItem, status: newSt });
+                        updateStatusMutation.mutate({ id: activeItem.id, status: newSt });
+                        setSelectedItem({ ...activeItem, status: newSt });
                       }}
                       className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-100 font-semibold focus:outline-none focus:border-emerald-500 transition-all cursor-pointer"
                     >
-                      {VALID_STATUSES_PER_TYPE[selectedItem.type]?.map((st) => (
+                      {VALID_STATUSES_PER_TYPE[activeItem.type]?.map((st) => (
                         <option key={st} value={st}>
                           {st.replace(/_/g, ' ')}
                         </option>
@@ -1191,8 +1220,8 @@ export default function MyTasksPage() {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!newComment.trim() || !selectedItem) return;
-                      addCommentMutation.mutate({ workItemId: selectedItem.id, content: newComment });
+                      if (!newComment.trim() || !activeItem) return;
+                      addCommentMutation.mutate({ workItemId: activeItem.id, content: newComment });
                     }}
                     className="flex gap-2 pt-1"
                   >

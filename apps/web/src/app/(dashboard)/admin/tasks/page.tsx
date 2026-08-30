@@ -149,11 +149,72 @@ export default function AdminTasksPage() {
     queryFn: () => apiClient<IUser[]>('/users'),
   });
 
-  // Comments for detail modal
-  const { data: detailComments = [] } = useQuery<IWorkItemComment[]>({
+  // Real-time live query for selected detail item (auto-polls every 3s so attachments & status sync live)
+  const { data: liveDetailItem } = useQuery<IWorkItem>({
+    queryKey: ['work-item-detail', selectedDetailItem?.id],
+    queryFn: () => apiClient<IWorkItem>(`/work-items/${selectedDetailItem?.id}`),
+    enabled: !!selectedDetailItem?.id,
+    refetchInterval: 3000,
+  });
+
+  const activeDetailItem = liveDetailItem || selectedDetailItem;
+
+  // Comments for detail modal (auto-polls every 3s so new messages appear without reload)
+  const { data: detailComments = [], isLoading: isDetailCommentsLoading } = useQuery<IWorkItemComment[]>({
     queryKey: ['work-items', selectedDetailItem?.id, 'comments'],
     queryFn: () => apiClient<IWorkItemComment[]>(`/work-items/${selectedDetailItem?.id}/comments`),
     enabled: !!selectedDetailItem?.id,
+    refetchInterval: 3000,
+  });
+
+  const [isUploadingMoreFiles, setIsUploadingMoreFiles] = useState(false);
+  const [uploadMoreError, setUploadMoreError] = useState<string | null>(null);
+
+  const handleUploadMoreFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!activeDetailItem) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsUploadingMoreFiles(true);
+    setUploadMoreError(null);
+
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const uploadedData = await uploadFile(files[i]);
+        await apiClient(`/work-items/${activeDetailItem.id}/attachments`, {
+          method: 'POST',
+          body: JSON.stringify({
+            fileName: uploadedData.fileName || files[i].name,
+            fileSize: uploadedData.fileSize || files[i].size,
+            mimeType: uploadedData.mimeType || files[i].type,
+            fileUrl: uploadedData.fileUrl,
+            storageKey: uploadedData.storageKey || uploadedData.fileName,
+            attachmentType: files[i].type.startsWith('image/')
+              ? 'IMAGE'
+              : files[i].type.startsWith('audio/')
+              ? 'AUDIO'
+              : 'DOCUMENT',
+          }),
+        });
+      } catch (err: any) {
+        setUploadMoreError(err.message || 'File upload failed');
+      }
+    }
+    setIsUploadingMoreFiles(false);
+    queryClient.invalidateQueries({ queryKey: ['work-items'] });
+    queryClient.invalidateQueries({ queryKey: ['work-item-detail', activeDetailItem.id] });
+    e.target.value = '';
+  };
+
+  const deleteAttachmentMutation = useMutation({
+    mutationFn: (attachmentId: string) =>
+      apiClient(`/work-items/attachments/${attachmentId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      if (selectedDetailItem?.id) {
+        queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedDetailItem.id] });
+      }
+    },
   });
 
   const addCommentMutation = useMutation({
@@ -165,6 +226,9 @@ export default function AdminTasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-items', selectedDetailItem?.id, 'comments'] });
       queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      if (selectedDetailItem?.id) {
+        queryClient.invalidateQueries({ queryKey: ['work-item-detail', selectedDetailItem.id] });
+      }
       setNewComment('');
     },
   });
@@ -519,7 +583,7 @@ export default function AdminTasksPage() {
         </div>
       </Card>
       {/* Work Item Details & Work Brief (Full-Screen Studio Workspace) */}
-      {mounted && selectedDetailItem && createPortal(
+      {mounted && activeDetailItem && createPortal(
         <div 
           className="fixed inset-0 z-[99999] w-screen h-screen min-h-screen bg-gradient-to-b from-gray-900 via-gray-900/98 to-gray-950 flex flex-col overflow-hidden animate-in fade-in duration-150"
           role="dialog"
@@ -532,26 +596,26 @@ export default function AdminTasksPage() {
           <div className="sticky top-0 z-20 bg-gray-900/95 backdrop-blur-xl px-6 sm:px-10 py-4 border-b border-gray-800 flex items-center justify-between gap-4 shrink-0">
             <div className="space-y-1.5 max-w-[85%]">
               <div className="flex items-center gap-2.5 flex-wrap">
-                {getTypeBadge(selectedDetailItem.type)}
+                {getTypeBadge(activeDetailItem.type)}
                 
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
-                  selectedDetailItem.priority === 'URGENT' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/40 shadow-sm shadow-rose-500/10' :
-                  selectedDetailItem.priority === 'HIGH' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/10' :
-                  selectedDetailItem.priority === 'MEDIUM' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40' :
+                  activeDetailItem.priority === 'URGENT' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/40 shadow-sm shadow-rose-500/10' :
+                  activeDetailItem.priority === 'HIGH' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/10' :
+                  activeDetailItem.priority === 'MEDIUM' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/40' :
                   'bg-gray-800/80 text-gray-400 border border-gray-700'
                 }`}>
-                  {selectedDetailItem.priority === 'URGENT' && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />}
-                  {selectedDetailItem.priority === 'HIGH' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                  <span>{selectedDetailItem.priority} PRIORITY</span>
+                  {activeDetailItem.priority === 'URGENT' && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />}
+                  {activeDetailItem.priority === 'HIGH' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                  <span>{activeDetailItem.priority} PRIORITY</span>
                 </span>
 
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-800/90 text-gray-200 border border-gray-700/80 tracking-wide">
-                  {selectedDetailItem.status}
+                  {activeDetailItem.status}
                 </span>
               </div>
 
-              <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight leading-snug break-words" title={selectedDetailItem.title}>
-                {selectedDetailItem.title}
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight leading-snug break-words" title={activeDetailItem.title}>
+                {activeDetailItem.title}
               </h2>
             </div>
 
@@ -575,7 +639,7 @@ export default function AdminTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Department</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedDetailItem.department?.name || '—'}
+                    {activeDetailItem.department?.name || '—'}
                   </span>
                 </div>
               </div>
@@ -587,8 +651,8 @@ export default function AdminTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Assignee</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedDetailItem.assignee
-                      ? `${selectedDetailItem.assignee.firstName} ${selectedDetailItem.assignee.lastName}`
+                    {activeDetailItem.assignee
+                      ? `${activeDetailItem.assignee.firstName} ${activeDetailItem.assignee.lastName}`
                       : 'Unassigned'}
                   </span>
                 </div>
@@ -601,7 +665,7 @@ export default function AdminTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Due Date</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedDetailItem.dueDate ? formatDate(selectedDetailItem.dueDate) : '—'}
+                    {activeDetailItem.dueDate ? formatDate(activeDetailItem.dueDate) : '—'}
                   </span>
                 </div>
               </div>
@@ -613,31 +677,31 @@ export default function AdminTasksPage() {
                 <div className="min-w-0">
                   <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block">Project</span>
                   <span className="text-xs sm:text-sm text-gray-100 font-medium truncate block">
-                    {selectedDetailItem.project?.title || 'Standalone'}
+                    {activeDetailItem.project?.title || 'Standalone'}
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Specialized Work Item Metadata Highlight Bar */}
-            {(selectedDetailItem.phone || selectedDetailItem.platform || selectedDetailItem.requestedBy) && (
+            {(activeDetailItem.phone || activeDetailItem.platform || activeDetailItem.requestedBy) && (
               <div className="p-4 rounded-2xl bg-gray-950/80 border border-gray-800 flex flex-wrap items-center gap-3 text-xs sm:text-sm">
-                {selectedDetailItem.phone && (
+                {activeDetailItem.phone && (
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-950/40 border border-cyan-800/50 text-cyan-300 font-mono">
                     <Phone className="w-4 h-4 text-cyan-400" />
-                    <span>Client Contact: <strong>{selectedDetailItem.phone}</strong></span>
+                    <span>Client Contact: <strong>{activeDetailItem.phone}</strong></span>
                   </div>
                 )}
-                {selectedDetailItem.platform && (
+                {activeDetailItem.platform && (
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-pink-950/40 border border-pink-800/50 text-pink-300 font-medium">
                     <Share2 className="w-4 h-4 text-pink-400" />
-                    <span>Target Channel: <strong>{selectedDetailItem.platform}</strong></span>
+                    <span>Target Channel: <strong>{activeDetailItem.platform}</strong></span>
                   </div>
                 )}
-                {selectedDetailItem.requestedBy && (
+                {activeDetailItem.requestedBy && (
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/40 border border-amber-800/50 text-amber-300 font-medium">
                     <User className="w-4 h-4 text-amber-400" />
-                    <span>Requested By: <strong>{selectedDetailItem.requestedBy}</strong></span>
+                    <span>Requested By: <strong>{activeDetailItem.requestedBy}</strong></span>
                   </div>
                 )}
               </div>
@@ -656,11 +720,11 @@ export default function AdminTasksPage() {
                       </span>
                       Task Instructions & Creative Brief
                     </span>
-                    {selectedDetailItem.description && (
+                    {activeDetailItem.description && (
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(selectedDetailItem.description || '');
+                          navigator.clipboard.writeText(activeDetailItem.description || '');
                           setCopiedBrief(true);
                           setTimeout(() => setCopiedBrief(false), 2000);
                         }}
@@ -682,31 +746,64 @@ export default function AdminTasksPage() {
                   </div>
                   <div className="p-6 sm:p-7">
                     <p className="text-sm sm:text-base text-gray-100 whitespace-pre-wrap leading-7 select-text font-normal break-words">
-                      {selectedDetailItem.description || 'No description provided for this work item.'}
+                      {activeDetailItem.description || 'No description provided for this work item.'}
                     </p>
                   </div>
                 </div>
 
-                {/* 1. Manager / Admin Task Brief Files */}
+                {/* 1. Manager / Admin Task Brief Files with Instant Upload */}
                 <div className="rounded-2xl bg-gradient-to-b from-blue-950/10 to-gray-950/60 border border-blue-900/30 overflow-hidden shadow-md">
                   <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 bg-blue-950/30 border-b border-blue-900/30">
                     <span className="text-xs sm:text-sm font-bold text-blue-300 uppercase tracking-wider flex items-center gap-2">
                       <Paperclip className="w-4 h-4 text-blue-400" />
                       <span>Task Brief Attachments & Reference Assets</span>
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                      {selectedDetailItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length || 0} Files
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition-colors">
+                        {isUploadingMoreFiles ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            <span>Uploading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3 h-3" />
+                            <span>Add Files</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          multiple
+                          onChange={handleUploadMoreFiles}
+                          disabled={isUploadingMoreFiles}
+                          className="hidden"
+                        />
+                      </label>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                        {activeDetailItem.attachments?.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length || 0} Files
+                      </span>
+                    </div>
                   </div>
 
                   <div className="p-5 sm:p-6">
-                    {(!selectedDetailItem.attachments || selectedDetailItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length === 0) ? (
-                      <div className="p-6 rounded-xl bg-gray-900/40 border border-dashed border-gray-800 text-center text-xs text-gray-400">
-                        No brief reference files were attached when this task was created.
+                    {(!activeDetailItem.attachments || activeDetailItem.attachments.filter((a: any) => a.uploader?.role !== 'EMPLOYEE').length === 0) ? (
+                      <div className="p-6 rounded-xl bg-gray-900/40 border border-dashed border-gray-800 text-center space-y-3">
+                        <p className="text-xs text-gray-400">No brief reference files were attached when this task was created.</p>
+                        <label className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 text-xs font-semibold transition-colors">
+                          <Upload className="w-3.5 h-3.5 text-blue-400" />
+                          <span>Attach Reference Files / Creative Assets</span>
+                          <input
+                            type="file"
+                            multiple
+                            onChange={handleUploadMoreFiles}
+                            disabled={isUploadingMoreFiles}
+                            className="hidden"
+                          />
+                        </label>
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {selectedDetailItem.attachments
+                        {activeDetailItem.attachments
                           .filter((a: any) => a.uploader?.role !== 'EMPLOYEE')
                           .map((att: any, idx: number) => {
                             const fullUrl = resolveFileUrl(att.fileUrl);
@@ -744,15 +841,25 @@ export default function AdminTasksPage() {
                                     </div>
                                   </div>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 text-xs font-semibold transition-colors shrink-0 cursor-pointer"
-                                    title="Download Asset"
-                                  >
-                                    <Download className="w-3.5 h-3.5" />
-                                    <span>Get</span>
-                                  </button>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => triggerFileDownload(fullUrl, att.fileName, att.storageKey)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 text-xs font-semibold transition-colors cursor-pointer"
+                                      title="Download Asset"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                      <span>Get</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteAttachmentMutation.mutate(att.id)}
+                                      className="p-1.5 rounded-lg bg-rose-600/20 text-rose-300 hover:bg-rose-600/30 border border-rose-500/30 text-xs font-semibold transition-colors cursor-pointer"
+                                      title="Delete file"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </div>
 
                                 {isAudio && (
@@ -795,18 +902,18 @@ export default function AdminTasksPage() {
                       <span>Employee Submitted Deliverables & Work Proof</span>
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      {selectedDetailItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length || 0} Submissions
+                      {activeDetailItem.attachments?.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length || 0} Submissions
                     </span>
                   </div>
 
                   <div className="p-5 sm:p-6">
-                    {(!selectedDetailItem.attachments || selectedDetailItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length === 0) ? (
+                    {(!activeDetailItem.attachments || activeDetailItem.attachments.filter((a: any) => a.uploader?.role === 'EMPLOYEE').length === 0) ? (
                       <div className="p-6 rounded-xl bg-gray-900/40 border border-dashed border-gray-800 text-center text-xs text-gray-400">
                         Awaiting deliverables or proof submission from the assigned employee.
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {selectedDetailItem.attachments
+                        {activeDetailItem.attachments
                           .filter((a: any) => a.uploader?.role === 'EMPLOYEE')
                           .map((att: any, idx: number) => {
                             const fullUrl = resolveFileUrl(att.fileUrl);
@@ -888,7 +995,7 @@ export default function AdminTasksPage() {
                 </div>
               </div>
 
-              {/* Right Column (5 cols): Admin Review & Discussion Feed */}
+              {/* Right Column (5 cols): Admin Review, Upload References, & Discussion Feed */}
               <div className="lg:col-span-5 space-y-6">
                 {/* Admin Status Review Controller Card */}
                 <div className="rounded-2xl bg-gradient-to-b from-gray-950 to-gray-950/80 border border-gray-800/90 p-5 space-y-4 shadow-lg">
@@ -898,27 +1005,72 @@ export default function AdminTasksPage() {
                       <span>Review & Override Status</span>
                     </span>
                     <span className="text-xs font-semibold text-blue-400 font-mono">
-                      {selectedDetailItem.status}
+                      {activeDetailItem.status}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <select
-                      value={selectedDetailItem.status}
-                      onChange={(e) => {
+                      value={activeDetailItem.status}
+                      onChange={async (e) => {
                         const newSt = e.target.value as WorkItemStatus;
-                        updateMutation.mutate({ id: selectedDetailItem.id, data: { status: newSt } });
-                        setSelectedDetailItem({ ...selectedDetailItem, status: newSt });
+                        try {
+                          await apiClient(`/work-items/${activeDetailItem.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: newSt }),
+                          });
+                          queryClient.invalidateQueries({ queryKey: ['work-items'] });
+                          queryClient.invalidateQueries({ queryKey: ['work-item-detail', activeDetailItem.id] });
+                        } catch (err: any) {
+                          console.error(err);
+                        }
                       }}
                       className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-100 font-semibold focus:outline-none focus:border-blue-500 transition-all cursor-pointer"
                     >
-                      {VALID_STATUSES_PER_TYPE[selectedDetailItem.type]?.map((st) => (
+                      {VALID_STATUSES_PER_TYPE[activeDetailItem.type]?.map((st) => (
                         <option key={st} value={st}>
                           {st.replace(/_/g, ' ')}
                         </option>
                       ))}
                     </select>
                   </div>
+                </div>
+
+                {/* Admin Additional File Upload Card */}
+                <div className="p-5 rounded-2xl bg-gradient-to-b from-gray-950 to-gray-950/80 border border-blue-900/30 space-y-3 shadow-lg">
+                  <div>
+                    <span className="text-xs sm:text-sm text-gray-200 font-bold flex items-center gap-2">
+                      <Upload className="w-4 h-4 text-blue-400" />
+                      <span>Attach Additional Brief Files</span>
+                    </span>
+                    <span className="text-[11px] text-gray-400 block mt-1">
+                      Upload more design mockups, audio briefings, documentation, scripts, or reference assets on the fly.
+                    </span>
+                  </div>
+
+                  <label className="cursor-pointer text-xs px-4 py-3.5 rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm w-full">
+                    {isUploadingMoreFiles ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
+                        <span>Uploading Files...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 text-blue-400" />
+                        <span>Upload Reference Files to Brief</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      multiple
+                      onChange={handleUploadMoreFiles}
+                      disabled={isUploadingMoreFiles}
+                      className="hidden"
+                    />
+                  </label>
+                  {uploadMoreError && (
+                    <p className="text-xs text-rose-400">{uploadMoreError}</p>
+                  )}
                 </div>
 
                 {/* Live Notes & Feedback Thread */}
@@ -981,8 +1133,8 @@ export default function AdminTasksPage() {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!newComment.trim() || !selectedDetailItem) return;
-                      addCommentMutation.mutate({ workItemId: selectedDetailItem.id, content: newComment });
+                      if (!newComment.trim() || !activeDetailItem) return;
+                      addCommentMutation.mutate({ workItemId: activeDetailItem.id, content: newComment });
                     }}
                     className="flex gap-2 pt-1"
                   >
